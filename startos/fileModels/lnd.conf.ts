@@ -51,9 +51,16 @@ export const shape = z.object({
   // since v0.14.3), so re-enabling buys a log line, not a shutdown. LND's disk
   // and TLS checks are off by upstream default, not here.
   'healthcheck.chainbackend.attempts': z.literal(0).catch(0),
-  rpclisten: z.tuple([z.literal('0.0.0.0:10009')]).catch(['0.0.0.0:10009']),
+  // Dual stack, for StartOS 0.4.2's inbound IPv6 (lnd-startos #240). LND
+  // opens each gRPC listener as tcp4 or tcp6, never dual-stack, so gRPC
+  // needs both; IPv4 first, because the REST proxy dials the first entry
+  // (0.0.0.0 rewritten to 127.0.0.1). The peer listener is dual-stack on
+  // [::]. REST stays IPv4: StartOS proxies it and reaches it over IPv4.
+  rpclisten: z
+    .tuple([z.literal('0.0.0.0:10009'), z.literal('[::]:10009')])
+    .catch(['0.0.0.0:10009', '[::]:10009']),
   restlisten: z.tuple([z.literal('0.0.0.0:8080')]).catch(['0.0.0.0:8080']),
-  listen: z.literal('0.0.0.0:9735').catch('0.0.0.0:9735'),
+  listen: z.literal('[::]:9735').catch('[::]:9735'),
   'rpcmiddleware.enable': z.literal(true).catch(true),
   'bitcoin.mainnet': z.literal(true).catch(true),
   'bitcoind.rpcuser': z.undefined().catch(undefined),
