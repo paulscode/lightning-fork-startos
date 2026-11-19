@@ -1068,6 +1068,17 @@ export const main = sdk.setupMain(async ({ effects }) => {
               storedPasswordVerified: false,
               storedPasswordRefused: false,
             })
+            // Only unlockwallet applies a restore's recovery window or a
+            // transaction reset; changepassword, the only way to rotate the
+            // macaroon root key, applies neither.
+            const unlockOnly = restore || resetWalletTransactions
+            // Under Cold Storage Mode the user unlocks, so a revocation queued
+            // before Turn On stays armed until a start with the mode off.
+            const rotateRootKey = rotateMacaroonRootKey && !coldStorage
+            // Whether a call of this oneshot's own opened the wallet, and
+            // whether that call was a changepassword.
+            let opened = false
+            let changed = false
             while (true) {
               if (abort.aborted) {
                 console.log('wallet-unlock aborted')
@@ -1118,7 +1129,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               // rather than joining it. Passing the same password back is what
               // keeps this a macaroon rotation and not a password change; LND
               // regenerates the root key and rewrites every macaroon file.
-              const body = rotateMacaroonRootKey
+              const body = rotateRootKey
                 ? JSON.stringify({
                     current_password: pw,
                     new_password: pw,
@@ -1138,7 +1149,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   'POST',
                   '--cacert',
                   `${lndDataDir}/tls.cert`,
-                  rotateMacaroonRootKey
+                  rotateRootKey
                     ? `${selfRestUrl}/v1/changepassword`
                     : `${selfRestUrl}/v1/unlockwallet`,
                   '--data-binary',
@@ -1157,15 +1168,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
               // A successful rotation response carries the new admin macaroon.
               console.log('wallet-unlock response', {
                 exitCode: res.exitCode,
-                stdout: rotateMacaroonRootKey ? '(redacted)' : stdout,
+                stdout: rotateRootKey ? '(redacted)' : stdout,
                 stderr: String(res.stderr).trim(),
               })
+              // Only a reply carrying the new admin macaroon proves a rotation:
+              // a timed-out or cut-off curl leaves stdout empty.
               if (
-                stdout === '{}' ||
-                stdout.includes('wallet already unlocked') ||
-                (rotateMacaroonRootKey && !stdout.includes('"error"'))
+                res.exitCode === 0 &&
+                (rotateRootKey
+                  ? typeof reply?.admin_macaroon === 'string' &&
+                    reply.admin_macaroon.length > 0
+                  : stdout === '{}' ||
+                    stdout.includes('wallet already unlocked'))
               ) {
-                if (!rotateMacaroonRootKey) {
+                if (!rotateRootKey) {
                   unlockError = null
                   // A wallet found already open proves nothing about the
                   // stored password.
@@ -1174,9 +1190,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
                     storedPasswordRefused: false,
                   })
                 }
+                opened = rotateRootKey || stdout === '{}'
+                changed = rotateRootKey
                 break
               }
-              if (!rotateMacaroonRootKey) {
+              if (!rotateRootKey) {
                 unlockError = message
                   ? {
                       kind: refusedWalletPassword.test(message)
@@ -1195,10 +1213,40 @@ export const main = sdk.setupMain(async ({ effects }) => {
             }
             // Cleared here, not from a dependent oneshot: a restart lands in
             // the window between the two and arms the flag for every start after.
+            //
+            // changepassword hands the unlock to LND before it waits for the
+            // admin macaroon, so a reply lost to a timeout still leaves LND
+            // unlocked, and the loop above then sees it past LOCKED with no
+            // proof the root key changed. Such an unlock keeps every request
+            // armed; so does a rotation, for the reset it did not apply.
+            const unresolvedChange = rotateRootKey && !opened
             await startupFlagsJson.merge(effects, {
-              resetWalletTransactions: false,
-              rotateMacaroonRootKey: false,
+              ...(changed || unresolvedChange
+                ? {}
+                : { resetWalletTransactions: false }),
+              ...(changed ? { rotateMacaroonRootKey: false } : {}),
             })
+            // Restart before releasing what requires this oneshot (the
+            // restore among them), so the next start unlocks with
+            // unlockwallet, or retries the rotation. A failed restart request
+            // is retried rather than releasing the chain.
+            if (unresolvedChange || (changed && unlockOnly)) {
+              await new Promise<void>((resolve) => {
+                if (abort.aborted) return resolve()
+                abort.addEventListener('abort', () => resolve(), { once: true })
+                void (async () => {
+                  while (!abort.aborted) {
+                    try {
+                      await sdk.restart(effects)
+                      return
+                    } catch (e) {
+                      console.error('failed to restart for the unlock', e)
+                      await sleep(5_000, abort)
+                    }
+                  }
+                })()
+              })
+            }
             return null
           },
         },
