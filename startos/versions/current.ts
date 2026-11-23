@@ -3,9 +3,16 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.1:0',
+  version: '0.21.8-beta.24.2:0',
   releaseNotes: {
-    en_US: `- Channels that stayed "opening" after their funding transaction confirmed, and force closes that stayed waiting after their closing transaction confirmed, on a node without a transaction index such as one using a pruned Bitcoin Knots BLAKE2b node. 0.21.8-beta.24:0 fixed one cause; this fixes the other: when LND republished a transaction at startup, it could record that it had looked past the block that confirmed it. A channel stuck this way finds its confirmation after the update, though the first start can take longer while LND looks again (reported and tested by bmdavll).
+    en_US: `- Resized channels: after a resize that raises the channel reserve, a peer that missed one message about the resize is no longer sent an error for a payment the old reserve allows. The Core Lightning port fails the channel on that error. Such payments are now accepted until the peer has caught up, which takes at most one reconnection.
+- Resized channels: on the connection where a channel's reserve changes, this node's own payments keep both the old reserve and the new one, so they can't trip a peer that applies the change at a different point. When a resize completes as the two reconnect, a payment the new reserve doesn't allow waits for the next connection instead of being sent.
+- Resized channels: a peer that reconnects after restoring from a channel backup, or after losing its record of a resize, has its payments accepted under the reserve it last knew, for that connection.
+- These follow the reserve rules agreed with the Core Lightning port, whose v26.06.10-blake2b.2 carries the same.
+
+From 0.21.8-beta.24.1:0, if you are updating from an earlier version:
+
+- Channels that stayed "opening" after their funding transaction confirmed, and force closes that stayed waiting after their closing transaction confirmed, on a node without a transaction index such as one using a pruned Bitcoin Knots BLAKE2b node. 0.21.8-beta.24:0 fixed one cause; this fixes the other: when LND republished a transaction at startup, it could record that it had looked past the block that confirmed it. A channel stuck this way finds its confirmation after the update, though the first start can take longer while LND looks again (reported and tested by bmdavll).
 - LND no longer shuts down when the Bitcoin node it uses is only restarting: it asks again for up to 5 minutes before deciding the node has changed chains (from Kilombino). A node that is reindexing is waited for until its chain passes the first Bitcoin BLAKE2b block, however long that takes.
 - Raising the fee of a cooperative close twice in quick succession no longer makes the close fail and need retrying (from 2rdzy).
 - Stop, updates and restarts can no longer be held up by a status check that never finishes: a check that has not finished after a few minutes says so, and no longer keeps the service from stopping. The same problem made Bitcoin Knots (BLAKE2b) Companion updates hang before its 29.5.0:1.
@@ -64,7 +71,7 @@ Also: LND on SQLite could hang for every caller when two invoice subscriptions r
 
 From 0.21.4-beta.20:0, if you are updating from an earlier version: a hardened bridge after a private security review by cguida (thank you), bridge pricing from two exchanges, and no bridge outage after a difficulty retarget. From 0.21.4-beta.19:0: resize channels without closing them, off until you turn on Resize Channels in Actions, Channel Settings; turning it on upgrades the channel database, and StartOS then refuses to install an older Lightning Fork over this one.
 
-Lightning Fork 0.21.8-beta-blake2b.24.1, dashboard 1.3.2-blake2b.24.`,
+Lightning Fork 0.21.8-beta-blake2b.24.2, dashboard 1.3.2-blake2b.24.`,
   },
   migrations: {
     // Resize Channels moves the channel database to a version older
