@@ -66,6 +66,7 @@ import {
 import { backends, Sha256BackendId } from './backends'
 import { DependencyStart, restartOnStaleMount } from './staleMount'
 import { bounded, unanswered } from './boundedCheck'
+import { changeSignal, changeTrigger } from './changeTrigger'
 import {
   sha256BitcoindMnt,
   sha256DashboardMnt,
@@ -166,6 +167,18 @@ function ago(seconds: number): string {
 type UnlockError = { kind: 'passphrase' | 'lnd'; message: string }
 
 export const main = sdk.setupMain(async ({ effects }) => {
+  // The channel-backup checks re-run as soon as their settings or recorded
+  // outcome change (the Continuous Backups action, the agent writing a
+  // result), not up to 30 s later. Subscribed once per effects: made in the
+  // daemon chain, they would stack.
+  const backupChanged = changeSignal([
+    (cb) => channelBackupJson.read().onChange(effects, cb),
+    (cb) => channelBackupStateJson.read().onChange(effects, cb),
+  ])
+  const sha256BackupChanged = changeSignal([
+    (cb) => channelBackupJson.read().onChange(effects, cb),
+    (cb) => sha256ChannelBackupStateJson.read().onChange(effects, cb),
+  ])
   /**
    * ======================== Setup (optional) ========================
    */
@@ -934,10 +947,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         .addHealthCheck('sha256-channel-backup', {
           ready: {
             display: i18n('Bridge Node Channel Backup'),
-            trigger: sdk.trigger.statusTrigger(30_000, {
-              starting: 5_000,
-              waiting: 5_000,
-            }),
+            trigger: changeTrigger(sha256BackupChanged, 30_000, 5_000),
             fn: bounded(async () => {
               const cfg = await channelBackupJson.read().once()
               if (
@@ -1741,11 +1751,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
           display: i18n('Channel Backup'),
           // No longer interval on failure: a failure within the first 10 s
           // shows as starting, and LND's actions stay disabled until the next
-          // check (see AGENTS.md).
-          trigger: sdk.trigger.statusTrigger(30_000, {
-            starting: 5_000,
-            waiting: 5_000,
-          }),
+          // check (see AGENTS.md). A change to either file runs it at once.
+          trigger: changeTrigger(backupChanged, 30_000, 5_000),
           fn: bounded(async () => {
             const cfg = await channelBackupJson.read().once()
             if (

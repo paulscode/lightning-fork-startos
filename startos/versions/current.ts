@@ -9,6 +9,8 @@ export const current = VersionInfo.of({
 - Resized channels: on the connection where a channel's reserve changes, this node's own payments keep both the old reserve and the new one, so they can't trip a peer that applies the change at a different point. When a resize completes as the two reconnect, a payment the new reserve doesn't allow waits for the next connection instead of being sent.
 - Resized channels: a peer that reconnects after restoring from a channel backup, or after losing its record of a resize, has its payments accepted under the reserve it last knew, for that connection.
 - These follow the reserve rules agreed with the Core Lightning port, whose v26.06.10-blake2b.2 carries the same.
+- Channel backups: rclone 1.76.0 instead of 1.75.2, a security update. It stops trusting a set of compromised certificate authorities when connecting to a backup target over HTTPS (Google Drive, Dropbox, Nextcloud), and refuses a redirect from HTTPS to plain HTTP. A Nextcloud address that redirects that way now shows as a failed target; one entered as http:// is unaffected.
+- Channel backups: turning a backup target on or off, or a backup succeeding or failing, now shows in the Channel Backup and Bridge Node Channel Backup checks at once, instead of up to 30 seconds later (from Start9's LND package).
 
 From 0.21.8-beta.24.1:0, if you are updating from an earlier version:
 

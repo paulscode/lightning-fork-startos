@@ -236,7 +236,10 @@ the bridge node's agent's record is not consulted, as it can be left over from
 before the bridge was turned off. A new Client ID or App Key with its secret
 left blank is refused at submit rather than paired with the previous client's
 secret. The `channel-backup` health checks use the trigger's default interval
-on failure (see AGENTS.md).
+on failure (see AGENTS.md), and also run as soon as `channel-backup.json` or
+the agent's state file changes (`startos/changeTrigger.ts`, from Start9's
+lnd-startos #245), so a target turned on or off, or a backup's outcome, shows at
+once.
 
 ## Bridge
 
