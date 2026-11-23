@@ -83,7 +83,12 @@ shows an unmet dependency against the very node this package is for; the
 chain check at start is what enforces "Knots 29.4.1 or later". `startos/utils.ts` resolves the selected
 node's bridge addresses into `lnd.conf` at start, writing every key of both
 modes so a switch leaves nothing of the other behind; the RPC cookie is read
-through a read-only mount of the selected package's volume.
+through a read-only mount of the selected package's volume: its `public`
+volume, which holds only the cookie and the prune flag, where the installed
+node's manifest declares one (Start9's Bitcoin from 31.2:4, the BLAKE2b
+Companion from 29.5.0:2; lnd-startos #243), else its `main` volume, the whole
+data directory. The choice follows the manifest, never the folder, which can
+outlive the node that wrote it, and both LND and the dashboard use it.
 
 Neither dependency constrains the *chain* the node is on. That is the
 daemon's job:

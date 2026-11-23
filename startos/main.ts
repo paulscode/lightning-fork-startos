@@ -326,9 +326,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   const { walletPassword, watchtowerClients } = store
 
+  // Which of the node's volumes to read its RPC cookie from (lnd-startos
+  // #243): `public`, which holds only the cookie and the prune flag, where
+  // the installed node declares one (Start9's Bitcoin from 31.2:4, the
+  // BLAKE2b Companion from 29.5.0:2), else `main`, the whole data directory,
+  // wallets included. Decided by the node's manifest, never by looking for
+  // the folder: StartOS deletes a volume only on uninstall, so a `public`
+  // left by another node can still hold a dead cookie. Reactive, so updating
+  // the node restarts this onto the right volume. Both have `.cookie` at the
+  // root and mount at the same place. Cast because the locked manifest
+  // types predate the volume; the id is passed through as given.
+  const nodeVolume = (await sdk
+    .getServiceManifest(effects, backend, (m) =>
+      m?.volumes.includes('public') ? 'public' : 'main',
+    )
+    .const()) as 'main'
+
   const mounts = mainMounts.mountDependency<typeof bitcoinManifest>({
     dependencyId: backend as 'bitcoind',
-    volumeId: 'main',
+    volumeId: nodeVolume,
     mountpoint: bitcoindMnt,
     subpath: null,
     readonly: true,
@@ -1964,7 +1980,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             })
             .mountDependency<typeof bitcoinManifest>({
               dependencyId: backend as 'bitcoind',
-              volumeId: 'main',
+              volumeId: nodeVolume,
               mountpoint: bitcoindMnt,
               subpath: null,
               readonly: true,
