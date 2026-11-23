@@ -3,6 +3,7 @@ import { lndConfFile } from '../../fileModels/lnd.conf'
 import { i18n } from '../../i18n'
 import { storeJson } from '../../fileModels/store.json'
 import { watchtowerPort } from '../../interfaces'
+import { containerHasIpv6, listenHost } from '../../ipv6'
 import {
   getWatchtowerAddresses,
   kindOf,
@@ -53,7 +54,9 @@ export const watchtowerServerConfig = sdk.Action.withInput(
       watchtowerEnabled
         ? {
             'watchtower.active': true,
-            'watchtower.listen': [`[::]:${watchtowerPort}`],
+            'watchtower.listen': [
+              `${listenHost(await containerHasIpv6())}:${watchtowerPort}`,
+            ],
             'watchtower.externalip': address,
           }
         : {

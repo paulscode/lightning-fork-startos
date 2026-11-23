@@ -132,11 +132,14 @@ in the daemon's repository for the whole design.
 ## Ports
 
 Internal ports are lnd's defaults (9735 peer, 10009 gRPC, 8080 REST, 9911
-watchtower) so `lnd.conf` stays stock. Peer and watchtower listen dual-stack
-on `[::]`, gRPC on separate `0.0.0.0` and `[::]` listeners (lnd opens each as
-tcp4 or tcp6), and REST on `0.0.0.0`, which StartOS reaches over IPv4, so
-StartOS 0.4.2's inbound IPv6 reaches them (from lnd-startos #240); the bridge's
-SHA256 node's peer port is on `[::]` too; the dashboard listens on 3006, exported
+watchtower) so `lnd.conf` stays stock. Where the container has IPv6 (any
+address in `/proc/net/if_inet6`, checked at every start by `startos/ipv6.ts`),
+peer and watchtower listen dual-stack on `[::]`, gRPC on separate `0.0.0.0`
+and `[::]` listeners (lnd opens each as tcp4 or tcp6), and REST on `0.0.0.0`,
+which StartOS reaches over IPv4, so StartOS 0.4.2's inbound IPv6 reaches them
+(from lnd-startos #240); the bridge's SHA256 node's peer port follows the same
+rule. Without IPv6 they stay on `0.0.0.0`, as a `[::]` listener can't open
+there and the package supports StartOS 0.4.0.2; the dashboard listens on 3006, exported
 as the `dashboard` UI interface behind StartOS's own TLS. Preferred external ports are 9737,
 10010, 8180 and 9913 so this package and the official LND can be installed on
 one server; on StartOS a colliding preferred port silently lands on a random

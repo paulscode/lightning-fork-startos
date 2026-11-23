@@ -62,11 +62,13 @@ import {
   restPort,
   sha256PeerHostId,
   sha256PeerInterfaceId,
+  watchtowerPort,
 } from './interfaces'
 import { backends, Sha256BackendId } from './backends'
 import { DependencyStart, restartOnStaleMount } from './staleMount'
 import { bounded, unanswered } from './boundedCheck'
 import { changeSignal, changeTrigger } from './changeTrigger'
+import { containerHasIpv6, listenHost, lndListeners } from './ipv6'
 import {
   sha256BitcoindMnt,
   sha256DashboardMnt,
@@ -309,9 +311,18 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // which forces db.use-native-sql (CLI-only now) and the obsolete onion-message
   // keys (custom-init/nodeann/message — bit 39 crashes on 0.21, see lnd.conf.ts)
   // to undefined, stripping any an upgraded node still carries.
-  await lndConfFile.merge(effects, bitcoindSettings, {
-    allowWriteAfterConst: true,
-  })
+  // The listeners, dual-stack on [::] where the container has IPv6
+  // (startos/ipv6.ts). The watchtower's address is the user's to turn on, so
+  // only an enabled one is rewritten, to the same host.
+  const ipv6 = await containerHasIpv6()
+  const towerListen = conf['watchtower.listen']?.length
+    ? { 'watchtower.listen': [`${listenHost(ipv6)}:${watchtowerPort}`] }
+    : {}
+  await lndConfFile.merge(
+    effects,
+    { ...bitcoindSettings, ...lndListeners(ipv6), ...towerListen },
+    { allowWriteAfterConst: true },
+  )
 
   const { walletPassword, watchtowerClients } = store
 
@@ -823,7 +834,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
         .addDaemon('sha256-lnd', {
           subcontainer: sub,
           exec: {
-            command: sha256NodeCommand(sha256Rpc, sha256Extra, logging),
+            command: sha256NodeCommand(
+              sha256Rpc,
+              sha256Extra,
+              logging,
+              listenHost(ipv6),
+            ),
             env: lndEnv,
           },
           ready: {
