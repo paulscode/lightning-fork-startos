@@ -68,6 +68,7 @@ import { backends, Sha256BackendId } from './backends'
 import { DependencyStart, restartOnStaleMount } from './staleMount'
 import { bounded, unanswered } from './boundedCheck'
 import { changeSignal, changeTrigger } from './changeTrigger'
+import { rotationRetry } from './rotationRetry'
 import { containerHasIpv6, listenHost, lndListeners } from './ipv6'
 import {
   sha256BitcoindMnt,
@@ -96,6 +97,9 @@ const IMPORT_TIMEOUT_MS = 6 * 60 * 60_000
 const GRAPH_SYNC_SLOW_MS = 15 * 60_000
 
 const BLOCK_PROBE_INTERVAL_MS = 5 * 60_000
+// Starts in a row that retry an unconfirmed macaroon root key rotation by
+// restarting; past it, the request waits for the next start.
+const MAX_UNCONFIRMED_ROTATIONS = 3
 
 // getinfo's block_height follows headers, which keep arriving while block
 // fetches fail, so the probe asks LND for the tip block itself. busybox
@@ -700,6 +704,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
     sha256Wanted && sha256Backend && sha256Backend !== backend
       ? await sha256RpcHost(effects, sha256Backend)
       : null
+  // The same choice of volume as for Lightning Fork's own node (nodeVolume
+  // below): the SHA256 node's `public` where its manifest declares one
+  // (Knots pre-RDTS from 29.3:33, Start9's Bitcoin from 31.2:4), else `main`.
+  const sha256NodeVolume = sha256Rpc
+    ? ((await sdk
+        .getServiceManifest(effects, sha256Backend as string, (m) =>
+          m?.volumes.includes('public') ? 'public' : 'main',
+        )
+        .const()) as 'main')
+    : ('main' as const)
   // Where that node's daemon leaves its credentials for the dashboard; a
   // subpath mount needs the directory to exist.
   if (sha256Rpc) {
@@ -824,7 +838,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         })
         .mountDependency<typeof bitcoinManifest>({
           dependencyId: sha256Backend as 'bitcoind',
-          volumeId: 'main',
+          volumeId: sha256NodeVolume,
           mountpoint: sha256BitcoindMnt,
           subpath: null,
           readonly: true,
@@ -1252,17 +1266,37 @@ export const main = sdk.setupMain(async ({ effects }) => {
             // proof the root key changed. Such an unlock keeps every request
             // armed; so does a rotation, for the reset it did not apply.
             const unresolvedChange = rotateRootKey && !opened
+            // A box whose reply is lost every time would restart forever:
+            // after 3 starts in a row without a confirmation the request
+            // stays armed for the next start, but this one carries on, and
+            // the user is told once.
+            const retry = rotationRetry(
+              unresolvedChange,
+              (await startupFlagsJson.read().once())?.unconfirmedRotations ?? 0,
+              MAX_UNCONFIRMED_ROTATIONS,
+            )
             await startupFlagsJson.merge(effects, {
               ...(changed || unresolvedChange
                 ? {}
                 : { resetWalletTransactions: false }),
               ...(changed ? { rotateMacaroonRootKey: false } : {}),
+              unconfirmedRotations: retry.tries,
             })
+            if (retry.notify)
+              await attempt('failed to notify', () =>
+                sdk.notification.create(effects, {
+                  level: 'warning',
+                  title: i18n('Revoke Macaroons could not be confirmed'),
+                  message: i18n(
+                    'LND took the request for a new macaroon root key but did not confirm it after 3 tries, so earlier macaroons may still work. Lightning Fork keeps running and tries again at its next start. If this repeats, check that LND has enough time and disk to start, then run Revoke Macaroons again.',
+                  ),
+                }),
+              )
             // Restart before releasing what requires this oneshot (the
             // restore among them), so the next start unlocks with
             // unlockwallet, or retries the rotation. A failed restart request
             // is retried rather than releasing the chain.
-            if (unresolvedChange || (changed && unlockOnly)) {
+            if (retry.restart || (changed && unlockOnly)) {
               await new Promise<void>((resolve) => {
                 if (abort.aborted) return resolve()
                 abort.addEventListener('abort', () => resolve(), { once: true })
@@ -1954,7 +1988,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
             return null
           },
         },
-        requires: rotateMacaroonRootKey ? ['lnd', 'unlock-wallet'] : ['lnd'],
+        requires:
+          rotateMacaroonRootKey && !coldStorage
+            ? ['lnd', 'unlock-wallet']
+            : ['lnd'],
       })
       // The dashboard: the Umbrel Lightning app's web UI, forked for this
       // chain and run in its StartOS mode, which drops the wallet setup, LND

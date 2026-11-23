@@ -1,14 +1,16 @@
 import { readFile } from 'node:fs/promises'
 
 /**
- * Whether the container can listen on IPv6. LND's listeners go dual-stack on
- * [::] for StartOS 0.4.2's inbound IPv6 (lnd-startos #240), but a container
- * with IPv6 turned off can't open [::] at all, and LND would not start. The
- * package supports StartOS 0.4.0.2 and later, so it asks the container rather
- * than assuming: the kernel lists every IPv6 address it has in
- * /proc/net/if_inet6, ::1 included, and the file is missing or empty when
- * IPv6 is off. With IPv6 on, a [::] TCP listener in Go is dual-stack (it
- * clears IPV6_V6ONLY), so IPv4 keeps working there.
+ * Whether the container can listen on IPv6, for StartOS 0.4.2's inbound IPv6
+ * (lnd-startos #240). What needs it is gRPC: LND opens each rpclisten as tcp4
+ * or tcp6, so IPv6 gRPC takes a [::] entry of its own, and a tcp6 listener
+ * can't open where IPv6 is off, which would stop LND starting. The package
+ * supports StartOS 0.4.0.2 and later, so it asks the container rather than
+ * assuming: the kernel lists every IPv6 address it has in /proc/net/if_inet6,
+ * ::1 included, and the file is missing or empty when IPv6 is off. The peer
+ * and watchtower listeners are plain `tcp`, which Go opens dual-stack on a
+ * wildcard address wherever IPv6 is available, 0.0.0.0 or [::] alike; they
+ * follow the same rule so lnd.conf says what the sockets do.
  */
 export async function containerHasIpv6(
   path = '/proc/net/if_inet6',

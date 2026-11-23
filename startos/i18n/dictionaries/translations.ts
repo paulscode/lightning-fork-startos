@@ -667,6 +667,8 @@ export default {
     776: 'La clave de host del origen no se ha verificado. Vuelve a ejecutar Inicializar billetera.',
     777: 'Esta comprobación no ha terminado tras 3 minutos',
     778: 'LND no respondió mientras creaba el monedero y no se pudo saber si el monedero se escribió. Vuelve a ejecutar Inicializar billetera: si indica que ya existe un monedero, el monedero se creó y Mostrar credenciales muestra su semilla.',
+    779: 'No se pudo confirmar Revocar macaroons',
+    780: 'LND recibió la solicitud de una nueva clave raíz de macaroons pero no la confirmó tras 3 intentos, así que los macaroons anteriores pueden seguir funcionando. Lightning Fork sigue en marcha y lo vuelve a intentar en su próximo inicio. Si se repite, comprueba que LND tenga tiempo y disco suficientes para iniciar y vuelve a ejecutar Revocar macaroons.',
   },
   de_DE: {
     309: 'Backups',
@@ -1334,6 +1336,8 @@ export default {
     776: 'Der Host-Schlüssel des Ursprungs wurde nicht überprüft. Führe Wallet initialisieren erneut aus.',
     777: 'Diese Prüfung ist nach 3 Minuten noch nicht abgeschlossen',
     778: 'LND hat beim Erstellen der Wallet nicht geantwortet, und es ließ sich nicht feststellen, ob die Wallet geschrieben wurde. Führe Wallet initialisieren erneut aus: Meldet es, dass bereits eine Wallet existiert, wurde die Wallet erstellt, und Zugangsdaten anzeigen zeigt ihren Seed.',
+    779: 'Macaroons widerrufen konnte nicht bestätigt werden',
+    780: 'LND hat die Anfrage für einen neuen Macaroon-Root-Key angenommen, ihn aber nach 3 Versuchen nicht bestätigt, daher könnten frühere Macaroons noch gültig sein. Lightning Fork läuft weiter und versucht es beim nächsten Start erneut. Wenn sich das wiederholt, prüfe, ob LND genug Zeit und Speicherplatz zum Starten hat, und führe Macaroons widerrufen erneut aus.',
   },
   pl_PL: {
     309: 'Kopie zapasowe',
@@ -2001,6 +2005,8 @@ export default {
     776: 'Klucz hosta węzła źródłowego nie został zweryfikowany. Uruchom ponownie Zainicjalizuj portfel.',
     777: 'To sprawdzenie nie zakończyło się po 3 minutach',
     778: 'LND nie odpowiedział podczas tworzenia portfela i nie można ustalić, czy portfel został zapisany. Uruchom ponownie Zainicjalizuj portfel: jeśli zgłosi, że portfel już istnieje, portfel został utworzony, a Pokaż dane dostępowe pokazuje jego seed.',
+    779: 'Nie udało się potwierdzić Unieważnij macaroons',
+    780: 'LND przyjął żądanie nowego klucza głównego macaroons, ale nie potwierdził go po 3 próbach, więc wcześniejsze macaroons mogą nadal działać. Lightning Fork działa dalej i spróbuje ponownie przy następnym uruchomieniu. Jeśli to się powtarza, sprawdź, czy LND ma dość czasu i miejsca na dysku, aby się uruchomić, i ponownie uruchom Unieważnij macaroons.',
   },
   fr_FR: {
     309: 'Sauvegardes',
@@ -2668,5 +2674,7 @@ export default {
     776: "La clé d'hôte de l'origine n'a pas été vérifiée. Relancez Initialiser le portefeuille.",
     777: "Cette vérification n'est pas terminée après 3 minutes",
     778: "LND n'a pas répondu pendant la création du portefeuille, et il n'a pas été possible de savoir si le portefeuille a été écrit. Relancez Initialiser le portefeuille : s'il indique qu'un portefeuille existe déjà, le portefeuille a été créé et Afficher les identifiants affiche sa graine.",
+    779: "Révoquer les macaroons n'a pas pu être confirmé",
+    780: "LND a reçu la demande d'une nouvelle clé racine de macaroons mais ne l'a pas confirmée après 3 essais, donc les anciens macaroons peuvent encore fonctionner. Lightning Fork continue de fonctionner et réessaie au prochain démarrage. Si cela se répète, vérifiez que LND dispose d'assez de temps et d'espace disque pour démarrer, puis relancez Révoquer les macaroons.",
   },
 } satisfies Record<string, LangDict>
