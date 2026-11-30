@@ -81,8 +81,9 @@ service was installed. The **Dashboard Password** action shows it, masked,
 with a copy button; **Set Dashboard Password** replaces it with one of your
 own or a freshly generated one, effective at once. A session lasts twelve
 hours, and **Sign out** is in the dashboard's menu. Fiat amounts are BTCB2's own price from
-neoxa.exchange, converted to other currencies through Coingecko's rate table;
-while a feed is unreachable the dashboard shows sats or BTC instead.
+NonKYC (or CoinCodex while NonKYC cannot be read), converted to other
+currencies through Coingecko's rate table; while a feed is unreachable the
+dashboard shows sats or BTC instead.
 
 ### Resizing channels
 
@@ -195,7 +196,7 @@ SHA256 chain with outbound liquidity, and it stays off until you turn it on.
    recommends one, and walks you through the rest). Other nodes can open
    channels to it too once its **SHA256 Lightning Peer** interface has an
    onion address.
-3. **The rate** follows the market (Neoxa), read live: there is nothing to
+3. **The rate** follows the market (NonKYC), read live: there is nothing to
    set. Set your **Fee** in **Bridge** (1.5% by default). **Bridge Status**
    shows the rate, your fees, and whether the bridge is serving and why not.
 4. **Add Bridge Participant:** makes a bridge code for one person, which they

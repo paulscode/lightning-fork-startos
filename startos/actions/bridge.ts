@@ -138,7 +138,7 @@ export const bridgeStatus = sdk.Action.withoutInput(
             i18n('Rate'),
             status.rate
               ? i18n(
-                  '${rate} from the market (Neoxa), read ${set}; cross-check ${cross}',
+                  '${rate} from the market (NonKYC), read ${set}; cross-check ${cross}',
                   {
                     rate: String(status.rate),
                     set: when(status.rate_set_at),
@@ -149,7 +149,7 @@ export const bridgeStatus = sdk.Action.withoutInput(
                 )
               : i18n('Reading the market'),
             i18n(
-              "SHA256 coin per BLAKE2b coin: Neoxa's BTCB2_BTC price, checked against its BTCB2_USDC price. While the market cannot be read, or the two disagree, the bridge quotes nothing (State says why).",
+              "SHA256 coin per BLAKE2b coin: NonKYC's BTCB2_BTC price, checked against its BTCB2_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).",
             ),
           ),
           ...(status.fee_to_sha256
