@@ -51,9 +51,18 @@ export const shape = z.object({
   // since v0.14.3), so re-enabling buys a log line, not a shutdown. LND's disk
   // and TLS checks are off by upstream default, not here.
   'healthcheck.chainbackend.attempts': z.literal(0).catch(0),
-  rpclisten: z.tuple([z.literal('0.0.0.0:10009')]).catch(['0.0.0.0:10009']),
+  // Dual stack where the container has IPv6, for StartOS 0.4.2's inbound
+  // IPv6 (lnd-startos #240); main writes the form it detects at every start
+  // (startos/ipv6.ts). Anything else falls back to IPv4 only, which opens on
+  // every box.
+  rpclisten: z
+    .union([
+      z.tuple([z.literal('0.0.0.0:10009'), z.literal('[::]:10009')]),
+      z.tuple([z.literal('0.0.0.0:10009')]),
+    ])
+    .catch(['0.0.0.0:10009']),
   restlisten: z.tuple([z.literal('0.0.0.0:8080')]).catch(['0.0.0.0:8080']),
-  listen: z.literal('0.0.0.0:9735').catch('0.0.0.0:9735'),
+  listen: z.enum(['[::]:9735', '0.0.0.0:9735']).catch('0.0.0.0:9735'),
   'rpcmiddleware.enable': z.literal(true).catch(true),
   'bitcoin.mainnet': z.literal(true).catch(true),
   'bitcoind.rpcuser': z.undefined().catch(undefined),

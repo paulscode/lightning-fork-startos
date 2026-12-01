@@ -62,10 +62,14 @@ import {
   restPort,
   sha256PeerHostId,
   sha256PeerInterfaceId,
+  watchtowerPort,
 } from './interfaces'
 import { backends, Sha256BackendId } from './backends'
 import { DependencyStart, restartOnStaleMount } from './staleMount'
 import { bounded, unanswered } from './boundedCheck'
+import { changeSignal, changeTrigger } from './changeTrigger'
+import { rotationRetry } from './rotationRetry'
+import { containerHasIpv6, listenHost, lndListeners } from './ipv6'
 import {
   sha256BitcoindMnt,
   sha256DashboardMnt,
@@ -93,6 +97,9 @@ const IMPORT_TIMEOUT_MS = 6 * 60 * 60_000
 const GRAPH_SYNC_SLOW_MS = 15 * 60_000
 
 const BLOCK_PROBE_INTERVAL_MS = 5 * 60_000
+// Starts in a row that retry an unconfirmed macaroon root key rotation by
+// restarting; past it, the request waits for the next start.
+const MAX_UNCONFIRMED_ROTATIONS = 3
 
 // getinfo's block_height follows headers, which keep arriving while block
 // fetches fail, so the probe asks LND for the tip block itself. busybox
@@ -166,6 +173,18 @@ function ago(seconds: number): string {
 type UnlockError = { kind: 'passphrase' | 'lnd'; message: string }
 
 export const main = sdk.setupMain(async ({ effects }) => {
+  // The channel-backup checks re-run as soon as their settings or recorded
+  // outcome change (the Continuous Backups action, the agent writing a
+  // result), not up to 30 s later. Subscribed once per effects: made in the
+  // daemon chain, they would stack.
+  const backupChanged = changeSignal([
+    (cb) => channelBackupJson.read().onChange(effects, cb),
+    (cb) => channelBackupStateJson.read().onChange(effects, cb),
+  ])
+  const sha256BackupChanged = changeSignal([
+    (cb) => channelBackupJson.read().onChange(effects, cb),
+    (cb) => sha256ChannelBackupStateJson.read().onChange(effects, cb),
+  ])
   /**
    * ======================== Setup (optional) ========================
    */
@@ -296,15 +315,40 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // which forces db.use-native-sql (CLI-only now) and the obsolete onion-message
   // keys (custom-init/nodeann/message — bit 39 crashes on 0.21, see lnd.conf.ts)
   // to undefined, stripping any an upgraded node still carries.
-  await lndConfFile.merge(effects, bitcoindSettings, {
-    allowWriteAfterConst: true,
-  })
+  // The listeners, dual-stack on [::] where the container has IPv6
+  // (startos/ipv6.ts). The watchtower's address is the user's to turn on, so
+  // only an enabled one is rewritten, to the same host.
+  const ipv6 = await containerHasIpv6()
+  const towerListen = conf['watchtower.listen']?.length
+    ? { 'watchtower.listen': [`${listenHost(ipv6)}:${watchtowerPort}`] }
+    : {}
+  await lndConfFile.merge(
+    effects,
+    { ...bitcoindSettings, ...lndListeners(ipv6), ...towerListen },
+    { allowWriteAfterConst: true },
+  )
 
   const { walletPassword, watchtowerClients } = store
 
+  // Which of the node's volumes to read its RPC cookie from (lnd-startos
+  // #243): `public`, which holds only the cookie and the prune flag, where
+  // the installed node declares one (Start9's Bitcoin from 31.2:4, the
+  // BLAKE2b Companion from 29.5.0:2), else `main`, the whole data directory,
+  // wallets included. Decided by the node's manifest, never by looking for
+  // the folder: StartOS deletes a volume only on uninstall, so a `public`
+  // left by another node can still hold a dead cookie. Reactive, so updating
+  // the node restarts this onto the right volume. Both have `.cookie` at the
+  // root and mount at the same place. Cast because the locked manifest
+  // types predate the volume; the id is passed through as given.
+  const nodeVolume = (await sdk
+    .getServiceManifest(effects, backend, (m) =>
+      m?.volumes.includes('public') ? 'public' : 'main',
+    )
+    .const()) as 'main'
+
   const mounts = mainMounts.mountDependency<typeof bitcoinManifest>({
     dependencyId: backend as 'bitcoind',
-    volumeId: 'main',
+    volumeId: nodeVolume,
     mountpoint: bitcoindMnt,
     subpath: null,
     readonly: true,
@@ -660,6 +704,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
     sha256Wanted && sha256Backend && sha256Backend !== backend
       ? await sha256RpcHost(effects, sha256Backend)
       : null
+  // The same choice of volume as for Lightning Fork's own node (nodeVolume
+  // below): the SHA256 node's `public` where its manifest declares one
+  // (Knots pre-RDTS from 29.3:33, Start9's Bitcoin from 31.2:4), else `main`.
+  const sha256NodeVolume = sha256Rpc
+    ? ((await sdk
+        .getServiceManifest(effects, sha256Backend as string, (m) =>
+          m?.volumes.includes('public') ? 'public' : 'main',
+        )
+        .const()) as 'main')
+    : ('main' as const)
   // Where that node's daemon leaves its credentials for the dashboard; a
   // subpath mount needs the directory to exist.
   if (sha256Rpc) {
@@ -784,7 +838,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         })
         .mountDependency<typeof bitcoinManifest>({
           dependencyId: sha256Backend as 'bitcoind',
-          volumeId: 'main',
+          volumeId: sha256NodeVolume,
           mountpoint: sha256BitcoindMnt,
           subpath: null,
           readonly: true,
@@ -810,7 +864,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
         .addDaemon('sha256-lnd', {
           subcontainer: sub,
           exec: {
-            command: sha256NodeCommand(sha256Rpc, sha256Extra, logging),
+            command: sha256NodeCommand(
+              sha256Rpc,
+              sha256Extra,
+              logging,
+              listenHost(ipv6),
+            ),
             env: lndEnv,
           },
           ready: {
@@ -934,10 +993,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         .addHealthCheck('sha256-channel-backup', {
           ready: {
             display: i18n('Bridge Node Channel Backup'),
-            trigger: sdk.trigger.statusTrigger(30_000, {
-              starting: 5_000,
-              waiting: 5_000,
-            }),
+            trigger: changeTrigger(sha256BackupChanged, 30_000, 5_000),
             fn: bounded(async () => {
               const cfg = await channelBackupJson.read().once()
               if (
@@ -1058,6 +1114,17 @@ export const main = sdk.setupMain(async ({ effects }) => {
               storedPasswordVerified: false,
               storedPasswordRefused: false,
             })
+            // Only unlockwallet applies a restore's recovery window or a
+            // transaction reset; changepassword, the only way to rotate the
+            // macaroon root key, applies neither.
+            const unlockOnly = restore || resetWalletTransactions
+            // Under Cold Storage Mode the user unlocks, so a revocation queued
+            // before Turn On stays armed until a start with the mode off.
+            const rotateRootKey = rotateMacaroonRootKey && !coldStorage
+            // Whether a call of this oneshot's own opened the wallet, and
+            // whether that call was a changepassword.
+            let opened = false
+            let changed = false
             while (true) {
               if (abort.aborted) {
                 console.log('wallet-unlock aborted')
@@ -1108,7 +1175,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               // rather than joining it. Passing the same password back is what
               // keeps this a macaroon rotation and not a password change; LND
               // regenerates the root key and rewrites every macaroon file.
-              const body = rotateMacaroonRootKey
+              const body = rotateRootKey
                 ? JSON.stringify({
                     current_password: pw,
                     new_password: pw,
@@ -1128,7 +1195,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   'POST',
                   '--cacert',
                   `${lndDataDir}/tls.cert`,
-                  rotateMacaroonRootKey
+                  rotateRootKey
                     ? `${selfRestUrl}/v1/changepassword`
                     : `${selfRestUrl}/v1/unlockwallet`,
                   '--data-binary',
@@ -1147,15 +1214,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
               // A successful rotation response carries the new admin macaroon.
               console.log('wallet-unlock response', {
                 exitCode: res.exitCode,
-                stdout: rotateMacaroonRootKey ? '(redacted)' : stdout,
+                stdout: rotateRootKey ? '(redacted)' : stdout,
                 stderr: String(res.stderr).trim(),
               })
+              // Only a reply carrying the new admin macaroon proves a rotation:
+              // a timed-out or cut-off curl leaves stdout empty.
               if (
-                stdout === '{}' ||
-                stdout.includes('wallet already unlocked') ||
-                (rotateMacaroonRootKey && !stdout.includes('"error"'))
+                res.exitCode === 0 &&
+                (rotateRootKey
+                  ? typeof reply?.admin_macaroon === 'string' &&
+                    reply.admin_macaroon.length > 0
+                  : stdout === '{}' ||
+                    stdout.includes('wallet already unlocked'))
               ) {
-                if (!rotateMacaroonRootKey) {
+                if (!rotateRootKey) {
                   unlockError = null
                   // A wallet found already open proves nothing about the
                   // stored password.
@@ -1164,9 +1236,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
                     storedPasswordRefused: false,
                   })
                 }
+                opened = rotateRootKey || stdout === '{}'
+                changed = rotateRootKey
                 break
               }
-              if (!rotateMacaroonRootKey) {
+              if (!rotateRootKey) {
                 unlockError = message
                   ? {
                       kind: refusedWalletPassword.test(message)
@@ -1185,10 +1259,60 @@ export const main = sdk.setupMain(async ({ effects }) => {
             }
             // Cleared here, not from a dependent oneshot: a restart lands in
             // the window between the two and arms the flag for every start after.
+            //
+            // changepassword hands the unlock to LND before it waits for the
+            // admin macaroon, so a reply lost to a timeout still leaves LND
+            // unlocked, and the loop above then sees it past LOCKED with no
+            // proof the root key changed. Such an unlock keeps every request
+            // armed; so does a rotation, for the reset it did not apply.
+            const unresolvedChange = rotateRootKey && !opened
+            // A box whose reply is lost every time would restart forever:
+            // after 3 starts in a row without a confirmation the request
+            // stays armed for the next start, but this one carries on, and
+            // the user is told once.
+            const retry = rotationRetry(
+              unresolvedChange,
+              (await startupFlagsJson.read().once())?.unconfirmedRotations ?? 0,
+              MAX_UNCONFIRMED_ROTATIONS,
+            )
             await startupFlagsJson.merge(effects, {
-              resetWalletTransactions: false,
-              rotateMacaroonRootKey: false,
+              ...(changed || unresolvedChange
+                ? {}
+                : { resetWalletTransactions: false }),
+              ...(changed ? { rotateMacaroonRootKey: false } : {}),
+              unconfirmedRotations: retry.tries,
             })
+            if (retry.notify)
+              await attempt('failed to notify', () =>
+                sdk.notification.create(effects, {
+                  level: 'warning',
+                  title: i18n('Revoke Macaroons could not be confirmed'),
+                  message: i18n(
+                    'LND took the request for a new macaroon root key but did not confirm it after 3 tries, so earlier macaroons may still work. Lightning Fork keeps running and tries again at its next start. If this repeats, check that LND has enough time and disk to start, then run Revoke Macaroons again.',
+                  ),
+                }),
+              )
+            // Restart before releasing what requires this oneshot (the
+            // restore among them), so the next start unlocks with
+            // unlockwallet, or retries the rotation. A failed restart request
+            // is retried rather than releasing the chain.
+            if (retry.restart || (changed && unlockOnly)) {
+              await new Promise<void>((resolve) => {
+                if (abort.aborted) return resolve()
+                abort.addEventListener('abort', () => resolve(), { once: true })
+                void (async () => {
+                  while (!abort.aborted) {
+                    try {
+                      await sdk.restart(effects)
+                      return
+                    } catch (e) {
+                      console.error('failed to restart for the unlock', e)
+                      await sleep(5_000, abort)
+                    }
+                  }
+                })()
+              })
+            }
             return null
           },
         },
@@ -1741,11 +1865,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
           display: i18n('Channel Backup'),
           // No longer interval on failure: a failure within the first 10 s
           // shows as starting, and LND's actions stay disabled until the next
-          // check (see AGENTS.md).
-          trigger: sdk.trigger.statusTrigger(30_000, {
-            starting: 5_000,
-            waiting: 5_000,
-          }),
+          // check (see AGENTS.md). A change to either file runs it at once.
+          trigger: changeTrigger(backupChanged, 30_000, 5_000),
           fn: bounded(async () => {
             const cfg = await channelBackupJson.read().once()
             if (
@@ -1867,7 +1988,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
             return null
           },
         },
-        requires: rotateMacaroonRootKey ? ['lnd', 'unlock-wallet'] : ['lnd'],
+        requires:
+          rotateMacaroonRootKey && !coldStorage
+            ? ['lnd', 'unlock-wallet']
+            : ['lnd'],
       })
       // The dashboard: the Umbrel Lightning app's web UI, forked for this
       // chain and run in its StartOS mode, which drops the wallet setup, LND
@@ -1893,7 +2017,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             })
             .mountDependency<typeof bitcoinManifest>({
               dependencyId: backend as 'bitcoind',
-              volumeId: 'main',
+              volumeId: nodeVolume,
               mountpoint: bitcoindMnt,
               subpath: null,
               readonly: true,

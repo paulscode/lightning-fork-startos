@@ -183,7 +183,8 @@ export type Sha256Logging = keyof typeof sha256DebugLevels
  *
  * gRPC and REST listen on the loopback the package's subcontainers share:
  * Lightning Fork, the dashboard and the actions are all there. Only the peer
- * port is for other nodes.
+ * port is for other nodes, dual-stack on [::] where the container has IPv6,
+ * as Lightning Fork's is (`host`).
  *
  * Beside lnd runs a watcher that stops it when the SHA256 Bitcoin node
  * writes a new RPC cookie (lnd reads the cookie once, at start), so the
@@ -198,6 +199,7 @@ export function sha256NodeCommand(
   rpchost: string,
   extra: string[] = [],
   logging: Sha256Logging = 'normal',
+  host = '0.0.0.0',
 ): string[] {
   const debuglevel = sha256DebugLevels[logging]
   const args = [
@@ -211,7 +213,7 @@ export function sha256NodeCommand(
     '--bitcoind.txpollinginterval=10s',
     `--rpclisten=127.0.0.1:${sha256GrpcPort}`,
     `--restlisten=127.0.0.1:${sha256RestPort}`,
-    `--listen=0.0.0.0:${sha256P2pPort}`,
+    `--listen=${host}:${sha256P2pPort}`,
     '--alias=Lightning Fork bridge (SHA256)',
     // Take the public graph's channels on their announcements' word rather
     // than look up each funding output in the SHA256 Bitcoin node, as

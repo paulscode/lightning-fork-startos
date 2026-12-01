@@ -46,6 +46,9 @@ export const startupFlagsJson = FileHelper.json(
     // instead of /v1/unlockwallet — the only supported way to rotate the root
     // key, which is what actually revokes (see the action).
     rotateMacaroonRootKey: z.boolean().catch(false),
+    // Starts in a row whose rotation LND took but never confirmed (its
+    // reply lost). Bounds the restarts that retry it; zero once one lands.
+    unconfirmedRotations: z.number().int().nonnegative().catch(0),
     // bolt → SQLite migration progress (persistent, like `notified`).
     //   dbSchemaFinalized — LND has been run on bolt to apply pending schema
     //     migrations, so a resumed conversion skips that step.

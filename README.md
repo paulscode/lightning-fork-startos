@@ -83,7 +83,12 @@ shows an unmet dependency against the very node this package is for; the
 chain check at start is what enforces "Knots 29.4.1 or later". `startos/utils.ts` resolves the selected
 node's bridge addresses into `lnd.conf` at start, writing every key of both
 modes so a switch leaves nothing of the other behind; the RPC cookie is read
-through a read-only mount of the selected package's volume.
+through a read-only mount of the selected package's volume: its `public`
+volume, which holds only the cookie and the prune flag, where the installed
+node's manifest declares one (Start9's Bitcoin from 31.2:4, the BLAKE2b
+Companion from 29.5.0:2; lnd-startos #243), else its `main` volume, the whole
+data directory. The choice follows the manifest, never the folder, which can
+outlive the node that wrote it, and both LND and the dashboard use it.
 
 Neither dependency constrains the *chain* the node is on. That is the
 daemon's job:
@@ -132,7 +137,16 @@ in the daemon's repository for the whole design.
 ## Ports
 
 Internal ports are lnd's defaults (9735 peer, 10009 gRPC, 8080 REST, 9911
-watchtower) so `lnd.conf` stays stock; the dashboard listens on 3006, exported
+watchtower) so `lnd.conf` stays stock. Where the container has IPv6 (any
+address in `/proc/net/if_inet6`, checked at every start by `startos/ipv6.ts`),
+peer and watchtower listen dual-stack on `[::]`, gRPC on separate `0.0.0.0`
+and `[::]` listeners (lnd opens each as tcp4 or tcp6), and REST on `0.0.0.0`,
+which StartOS reaches over IPv4, so StartOS 0.4.2's inbound IPv6 reaches them
+(from lnd-startos #240); the bridge's SHA256 node's peer port follows the same
+rule. Without IPv6 they stay on `0.0.0.0`, as gRPC's `[::]` entry (a tcp6
+listener) can't open there and the package supports StartOS 0.4.0.2. (Peer and
+watchtower are plain `tcp`, which Go opens dual-stack on any wildcard address
+where IPv6 exists, so for them the setting only documents what happens); the dashboard listens on 3006, exported
 as the `dashboard` UI interface behind StartOS's own TLS. Preferred external ports are 9737,
 10010, 8180 and 9913 so this package and the official LND can be installed on
 one server; on StartOS a colliding preferred port silently lands on a random
@@ -236,7 +250,10 @@ the bridge node's agent's record is not consulted, as it can be left over from
 before the bridge was turned off. A new Client ID or App Key with its secret
 left blank is refused at submit rather than paired with the previous client's
 secret. The `channel-backup` health checks use the trigger's default interval
-on failure (see AGENTS.md).
+on failure (see AGENTS.md), and also run as soon as `channel-backup.json` or
+the agent's state file changes (`startos/changeTrigger.ts`, from Start9's
+lnd-startos #245), so a target turned on or off, or a backup's outcome, shows at
+once.
 
 ## Bridge
 

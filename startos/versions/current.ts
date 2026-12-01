@@ -3,9 +3,24 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.1:0',
+  version: '0.21.8-beta.24.2:0',
   releaseNotes: {
-    en_US: `- Channels that stayed "opening" after their funding transaction confirmed, and force closes that stayed waiting after their closing transaction confirmed, on a node without a transaction index such as one using a pruned Bitcoin Knots BLAKE2b node. 0.21.8-beta.24:0 fixed one cause; this fixes the other: when LND republished a transaction at startup, it could record that it had looked past the block that confirmed it. A channel stuck this way finds its confirmation after the update, though the first start can take longer while LND looks again (reported and tested by bmdavll).
+    en_US: `- The bridge prices from NonKYC. The Neoxa exchange was breached and has closed, and since then a bridge following the market has quoted nothing, because it read its price from Neoxa. It now reads NonKYC's BTCB2_BTC order book, checks it against NonKYC's BTCB2_USDT book over the BTC price, and quotes nothing while NonKYC's price is more than 10% from CoinCodex's. In the dashboard, fiat amounts and the market rate that SHA256 invoice payments are checked against come from NonKYC too (fiat from CoinCodex while NonKYC cannot be read). Bridge Status says NonKYC instead of Neoxa.
+- Resized channels: after a resize that raises the channel reserve, a peer that missed one message about the resize is no longer sent an error for a payment the old reserve allows. The Core Lightning port fails the channel on that error. Such payments are now accepted until the peer has caught up, which takes at most one reconnection.
+- Resized channels: on the connection where a channel's reserve changes, this node's own payments keep both the old reserve and the new one, so they can't trip a peer that applies the change at a different point. When a resize completes as the two reconnect, a payment the new reserve doesn't allow waits for the next connection instead of being sent.
+- Resized channels: a peer that reconnects after restoring from a channel backup, or after losing its record of a resize, has its payments accepted under the reserve it last knew, for that connection.
+- These follow the reserve rules agreed with the Core Lightning port, whose v26.06.10-blake2b.2 carries the same.
+- A new channel could be force closed after a reconnection: when Lightning Fork's first update on it was a fee change and the connection dropped at the wrong moment, it lost that update on restart and then refused the peer's valid signature. Fixed from upstream LND, which rates it critical.
+- On StartOS 0.4.2, peers, apps using gRPC and watchtower clients can reach this node over IPv6 as well as IPv4: LND listens on both where the server gives the service an IPv6 address, and on IPv4 only where it doesn't (from Start9's LND package).
+- Lightning Fork now reads its Bitcoin node's RPC login from the node's own small public folder, on a node that has one (Bitcoin Knots (BLAKE2b) Companion 29.5.0:2 or later, or Start9's Bitcoin 31.2:4 or later), instead of being given the node's whole data directory, wallets included. The bridge's SHA256 node does the same with its SHA256 Bitcoin node. Older nodes keep working as before (from Start9's LND package).
+- Revoke Macaroons now stays requested until LND has confirmed the new root key; a lost reply used to clear the request without the revocation happening. If LND still doesn't confirm it after 3 starts in a row, Lightning Fork keeps running, tries again at the next start, and says so in a notification. A Reset Wallet Transactions requested together with a revocation is no longer dropped (from Start9's LND package).
+- Channel backups: rclone 1.76.0 instead of 1.75.2, a security update. It stops trusting a set of compromised certificate authorities when connecting to a backup target over HTTPS (Google Drive, Dropbox, Nextcloud), and refuses a redirect from HTTPS to plain HTTP. A Nextcloud address that redirects that way now shows as a failed target; one entered as http:// is unaffected.
+- Dashboard 1.3.2-blake2b.24.2: fiat amounts and the market rate from NonKYC (see above), and rclone 1.76.0 for the backup agent it runs on Umbrel.
+- Channel backups: turning a backup target on or off, or a backup succeeding or failing, now shows in the Channel Backup and Bridge Node Channel Backup checks at once, instead of up to 30 seconds later (from Start9's LND package).
+
+From 0.21.8-beta.24.1:0, if you are updating from an earlier version:
+
+- Channels that stayed "opening" after their funding transaction confirmed, and force closes that stayed waiting after their closing transaction confirmed, on a node without a transaction index such as one using a pruned Bitcoin Knots BLAKE2b node. 0.21.8-beta.24:0 fixed one cause; this fixes the other: when LND republished a transaction at startup, it could record that it had looked past the block that confirmed it. A channel stuck this way finds its confirmation after the update, though the first start can take longer while LND looks again (reported and tested by bmdavll).
 - LND no longer shuts down when the Bitcoin node it uses is only restarting: it asks again for up to 5 minutes before deciding the node has changed chains (from Kilombino). A node that is reindexing is waited for until its chain passes the first Bitcoin BLAKE2b block, however long that takes.
 - Raising the fee of a cooperative close twice in quick succession no longer makes the close fail and need retrying (from 2rdzy).
 - Stop, updates and restarts can no longer be held up by a status check that never finishes: a check that has not finished after a few minutes says so, and no longer keeps the service from stopping. The same problem made Bitcoin Knots (BLAKE2b) Companion updates hang before its 29.5.0:1.
@@ -64,7 +79,7 @@ Also: LND on SQLite could hang for every caller when two invoice subscriptions r
 
 From 0.21.4-beta.20:0, if you are updating from an earlier version: a hardened bridge after a private security review by cguida (thank you), bridge pricing from two exchanges, and no bridge outage after a difficulty retarget. From 0.21.4-beta.19:0: resize channels without closing them, off until you turn on Resize Channels in Actions, Channel Settings; turning it on upgrades the channel database, and StartOS then refuses to install an older Lightning Fork over this one.
 
-Lightning Fork 0.21.8-beta-blake2b.24.1, dashboard 1.3.2-blake2b.24.`,
+Lightning Fork 0.21.8-beta-blake2b.24.2, dashboard 1.3.2-blake2b.24.`,
   },
   migrations: {
     // Resize Channels moves the channel database to a version older

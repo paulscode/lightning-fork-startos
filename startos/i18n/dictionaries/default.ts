@@ -698,9 +698,9 @@ const dict = {
   'How nodes on the SHA256 chain reach it, to connect or open a channel to it.': 724,
   'Bridge Node Channel Backup': 725,
   "No channel.backup yet: the bridge's SHA256 node writes it each time it starts, once it has caught up with its chain.": 726,
-  '${rate} from the market (Neoxa), read ${set}; cross-check ${cross}': 727,
+  '${rate} from the market (NonKYC), read ${set}; cross-check ${cross}': 727,
   'Reading the market': 728,
-  "SHA256 coin per BLAKE2b coin: Neoxa's BTCB2_BTC price, checked against its BTCB2_USDC price. While the market cannot be read, or the two disagree, the bridge quotes nothing (State says why).": 729,
+  "SHA256 coin per BLAKE2b coin: NonKYC's BTCB2_BTC price, checked against its BTCB2_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).": 729,
   Fees: 730,
   '${toSha256}% paying SHA256 invoices, ${toBlake2b}% paying BLAKE2b invoices': 731,
   "Before the market's own movement and how low the bridge is running widen them.": 732,
@@ -749,6 +749,8 @@ const dict = {
   "The origin's host key has not been verified. Run Initialize Wallet again.": 776,
   'This check has not finished after 3 minutes': 777,
   'LND did not answer while creating the wallet, and it could not be told whether the wallet was written. Run Initialize Wallet again: if it reports that a wallet already exists, the wallet was created, and Show Credentials shows its seed.': 778,
+  'Revoke Macaroons could not be confirmed': 779,
+  'LND took the request for a new macaroon root key but did not confirm it after 3 tries, so earlier macaroons may still work. Lightning Fork keeps running and tries again at its next start. If this repeats, check that LND has enough time and disk to start, then run Revoke Macaroons again.': 780,
 } as const
 
 /**
