@@ -91,7 +91,7 @@ const marketRoute = (route: string) => {
       )
     case 'tor_failed':
       return i18n(
-        'Not read: Tor could not reach NonKYC. If NonKYC is refusing Tor, When Tor Cannot Read the Price in Bridge settings can let the bridge read it another way.',
+        'Not read: Tor could not reach NonKYC. If NonKYC is refusing Tor, the setting “When Tor Cannot Read the Price” in Bridge can let the bridge read it another way.',
       )
     case 'all_failed':
       return i18n(

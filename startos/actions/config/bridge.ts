@@ -215,7 +215,7 @@ const bridgeSpec = InputSpec.of({
     default: 'off',
     variants: Variants.of({
       off: {
-        name: i18n('Quote nothing (Tor only)'),
+        name: i18n('Tor only: quote nothing until Tor can read it'),
         spec: InputSpec.of({}),
       },
       direct: {

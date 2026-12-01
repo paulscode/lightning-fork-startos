@@ -754,7 +754,7 @@ const dict = {
   // When Tor cannot read the price (bridgerpc.feedfallback)
   'When Tor Cannot Read the Price': 781,
   "The bridge reads NonKYC's and CoinCodex's prices over Tor, and tries again on a new Tor circuit when a read fails. If Tor still cannot read NonKYC, because NonKYC refuses Tor or is down, the bridge quotes nothing until it can. You can let it read them another way instead, which shows them an address: this server's, or your proxy's. That way is then used whenever Tor cannot read them, including while NonKYC is down.": 782,
-  'Quote nothing (Tor only)': 783,
+  'Tor only: quote nothing until Tor can read it': 783,
   "Read directly (they see this server's IP address)": 784,
   "Through my SOCKS5 proxy (they see the proxy's address)": 785,
   'Proxy': 786,
@@ -764,7 +764,7 @@ const dict = {
   'Over Tor': 790,
   'Directly (Tor is off)': 791,
   "Not over Tor, which could not reach NonKYC, but as Bridge settings allow: NonKYC sees this server's address or your proxy's": 792,
-  'Not read: Tor could not reach NonKYC. If NonKYC is refusing Tor, When Tor Cannot Read the Price in Bridge settings can let the bridge read it another way.': 793,
+  'Not read: Tor could not reach NonKYC. If NonKYC is refusing Tor, the setting “When Tor Cannot Read the Price” in Bridge can let the bridge read it another way.': 793,
   'Not read: neither Tor nor the way chosen in Bridge settings could reach NonKYC.': 794,
   "How the bridge last read NonKYC's price.": 795,
 } as const
