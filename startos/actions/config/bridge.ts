@@ -25,7 +25,8 @@ const { InputSpec, Value, Variants } = sdk
 // behind. The certificate, macaroon and journal stay on disk.
 // Off keeps how to reach the SHA256 node (bridgerpc.sha256.*): a bridge off
 // with a payment unfinished finishes it through that node, quoting nothing,
-// and stops (Lightning Fork's draining mode).
+// and stops (Lightning Fork's draining mode). It keeps how the price is read
+// too (bridgerpc.feedfallback), which that payment is checked against.
 const bridgeOff = {
   'bridgerpc.enabled': undefined,
   'bridgerpc.tosha256': undefined,
@@ -38,7 +39,6 @@ const bridgeOff = {
   'bridgerpc.maxswapmsat': undefined,
   'bridgerpc.minswapmsat': undefined,
   'bridgerpc.ratemaxage': undefined,
-  'bridgerpc.feedfallback': undefined,
 }
 
 // A fee in percent as LND takes it, a fraction, and back.
@@ -210,7 +210,7 @@ const bridgeSpec = InputSpec.of({
   feedFallback: Value.union({
     name: i18n('When Tor Cannot Read the Price'),
     description: i18n(
-      "The bridge reads NonKYC's and CoinCodex's prices over Tor, and tries again on a new Tor circuit when a read fails. If they still refuse Tor, the bridge quotes nothing until they stop. You can let it read them another way instead, which shows them an address: this server's, or your proxy's.",
+      "The bridge reads NonKYC's and CoinCodex's prices over Tor, and tries again on a new Tor circuit when a read fails. If Tor still cannot read NonKYC, because NonKYC refuses Tor or is down, the bridge quotes nothing until it can. You can let it read them another way instead, which shows them an address: this server's, or your proxy's. That way is then used whenever Tor cannot read them, including while NonKYC is down.",
     ),
     default: 'off',
     variants: Variants.of({
@@ -232,7 +232,7 @@ const bridgeSpec = InputSpec.of({
             ),
             default: null,
             required: true,
-            masked: false,
+            masked: true,
             placeholder: 'socks5://192.168.1.20:1080',
           }),
         }),
@@ -247,34 +247,35 @@ type FeedFallbackInput =
   | { selection: 'direct'; value: Record<string, never> }
   | { selection: 'proxy'; value: { address: string } }
 
+// The only form of proxy LND takes (lnrpc/bridgerpc/feed_route.go
+// feedProxyPattern), the same pattern: one LND refuses keeps it from starting.
+// Characters in the user and password other than these are written %XX.
+const proxyPattern =
+  /^socks5h?:\/\/(?:((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})+)(?::((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})*))?@)?([A-Za-z0-9](?:[A-Za-z0-9\-.]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\]):([0-9]{1,5})\/?$/i
+
+// The length of a user or password once its %XX are read, in bytes.
+const decodedLength = (s: string) => s.length - 2 * (s.split('%').length - 1)
+
 /**
- * The SOCKS5 proxy, checked as LND checks it, for LND would otherwise refuse
- * to start the bridge: socks5:// or socks5h://, a host and a port, nothing
- * after them. Nothing the ini file would have to escape either.
+ * The SOCKS5 proxy, checked as LND checks it: socks5:// or socks5h://, an
+ * optional user and password, a host and a port, nothing after.
  */
 export function feedProxy(address: string): string {
   const s = address.trim()
-  const bad = new Error(
-    i18n(
-      'Write the proxy as socks5://host:port or socks5://user:password@host:port, without spaces, # or ;.',
-    ),
-  )
-  if (/[\s#;"'\\]/.test(s)) throw bad
-  let url: URL
-  try {
-    url = new URL(s)
-  } catch {
-    throw bad
-  }
+  const m = proxyPattern.exec(s)
+  const port = m ? Number(m[4]) : 0
   if (
-    !['socks5:', 'socks5h:'].includes(url.protocol.toLowerCase()) ||
-    !url.hostname ||
-    !url.port ||
-    (url.pathname !== '' && url.pathname !== '/') ||
-    url.search ||
-    url.hash
+    !m ||
+    port < 1 ||
+    port > 65535 ||
+    decodedLength(m[1] ?? '') > 255 ||
+    decodedLength(m[2] ?? '') > 255
   )
-    throw bad
+    throw new Error(
+      i18n(
+        'Write the proxy as socks5://host:port or socks5://user:password@host:port. In the user and password, write characters other than letters, digits and - . _ ~ ! $ & ( ) * + , = as %XX (a space is %20).',
+      ),
+    )
   return s
 }
 
@@ -433,7 +434,9 @@ export const bridgeConfig = sdk.Action.withInput(
               ),
             },
           }
-    if (!c?.['bridgerpc.enabled']) return { enabled: false, sha256 }
+    const feedFallback = feedFallbackOf(c?.['bridgerpc.feedfallback'])
+    if (!c?.['bridgerpc.enabled'])
+      return { enabled: false, sha256, feedFallback }
     return {
       enabled: true,
       sha256,
@@ -459,7 +462,7 @@ export const bridgeConfig = sdk.Action.withInput(
         c['bridgerpc.maxswapmsat'] !== undefined
           ? Math.round(c['bridgerpc.maxswapmsat'] / 1000)
           : 150000,
-      feedFallback: feedFallbackOf(c['bridgerpc.feedfallback']),
+      feedFallback,
     }
   },
 
@@ -507,7 +510,12 @@ export const bridgeConfig = sdk.Action.withInput(
             input.sha256.value.bitcoin as Sha256BackendId,
           ),
         })
-      await lndConfFile.merge(effects, bridgeOff)
+      await lndConfFile.merge(effects, {
+        ...bridgeOff,
+        'bridgerpc.feedfallback': feedFallbackConf(
+          input.feedFallback as FeedFallbackInput,
+        ),
+      })
       return
     }
 

@@ -304,8 +304,10 @@ market (NonKYC, CoinCodex, CoinGecko, mempool.space) through Tor whenever
 `tor.active` is set, clearnet targets included, and retries a failed read on a
 new circuit; **When Tor Cannot Read the Price** in **Bridge** writes
 `bridgerpc.feedfallback` (unset, `direct`, or a `socks5://` proxy, checked
-before saving because LND refuses a bad one) to read NonKYC and CoinCodex
-around Tor when that fails too. Bridge Status shows Status `market_route` as
+against the same pattern LND uses before saving, because a value LND refuses
+keeps it from starting) to read NonKYC and CoinCodex around Tor whenever that
+fails too, whatever the reason. Turning the bridge off keeps it, for a payment
+still being finished. Bridge Status shows Status `market_route` as
 **Market read**. A bridge that cannot reach its
 node stays down and tries again while LND runs as usual; Bridge Status says
 why. **Bridge Status** and **Add Bridge Participant** run
