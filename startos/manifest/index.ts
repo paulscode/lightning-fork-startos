@@ -36,11 +36,11 @@ export const manifest = setupManifest({
       // for two platforms ("cannot overwrite digest"). The tag is never moved
       // once published. What it resolved to when this version was released,
       // to compare with `docker buildx imagetools inspect <tag>`:
-      //   index sha256:3f15f015692fa677479eac6fae860461521b5bc1e4d0bee88b3e6a051145e720
+      //   index sha256:cdfaf402d3e29f82de47db96c6f8a77335838c733125912d8ef56b5afa1113ea
       // The Makefile refuses to pack while a digest placeholder is in
       // place, for a future edit that forgets this line.
       source: {
-        dockerTag: 'paulscode/umbrel-lightning-fork:1.3.2-blake2b.24.2',
+        dockerTag: 'paulscode/umbrel-lightning-fork:1.3.2-blake2b.24.2.1',
       },
       arch: ['aarch64', 'x86_64'],
     },
