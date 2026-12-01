@@ -3,11 +3,12 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.3:0',
+  version: '0.21.8-beta.24.4:0',
   releaseNotes: {
-    en_US: `- The bridge, when Tor cannot read the price: it now tries again at once on a new Tor circuit, which most likely leaves through another exit. NonKYC has refused Tor's exits before, and while it does the bridge quotes nothing. A new choice in Bridge, When Tor Cannot Read the Price, lets the bridge read NonKYC and CoinCodex directly or through a SOCKS5 proxy of yours (a VPN's, for instance) instead. It is off by default, because either way shows them an address: this server's, or the proxy's. Bridge Status shows how the price was last read (suggested by Kilombino).
+    en_US: `- The bridge reads NonKYC's market again. NonKYC renamed the coin from BTCB2 to XBT on 2026-12-01, and since then a bridge following the market has quoted nothing, because the old name no longer answers. It now reads the XBT_BTC and XBT_USDT markets, and only while NonKYC names the market Bitcoin Blake2B, so a ticker later given to another coin is never read as this one (reported by Kilombino). In the dashboard, fiat amounts and the market rate that SHA256 invoice payments are checked against read the XBT markets the same way.
+- The bridge, when Tor cannot read the price: it now tries again at once on a new Tor circuit, which most likely leaves through another exit. NonKYC has refused Tor's exits before, and while it does the bridge quotes nothing. A new choice in Bridge, When Tor Cannot Read the Price, lets the bridge read NonKYC and CoinCodex directly or through a SOCKS5 proxy of yours (a VPN's, for instance) instead. It is off by default, because either way shows them an address: this server's, or the proxy's. Bridge Status shows how the price was last read (suggested by Kilombino).
 - Resize Channels: with each resize, Lightning Fork now tells the peer the most it lets the peer have in flight on the resized channel, and records the peer's own value (from Kilombino). Nothing uses these values yet; a later release will apply them.
-- Dashboard 1.3.2-blake2b.24.3: when Tor cannot read the price, the bridge's market line says so and where to change it.
+- Dashboard 1.3.2-blake2b.24.4: the XBT markets (see above), and when Tor cannot read the price, the bridge's market line says so and where to change it.
 
 From 0.21.8-beta.24.2.1:0, if you are updating from an earlier version:
 

@@ -700,7 +700,7 @@ const dict = {
   "No channel.backup yet: the bridge's SHA256 node writes it each time it starts, once it has caught up with its chain.": 726,
   '${rate} from the market (NonKYC), read ${set}; cross-check ${cross}': 727,
   'Reading the market': 728,
-  "SHA256 coin per BLAKE2b coin: NonKYC's BTCB2_BTC price, checked against its BTCB2_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).": 729,
+  "SHA256 coin per BLAKE2b coin: NonKYC's XBT_BTC price, checked against its XBT_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).": 729,
   Fees: 730,
   '${toSha256}% paying SHA256 invoices, ${toBlake2b}% paying BLAKE2b invoices': 731,
   "Before the market's own movement and how low the bridge is running widen them.": 732,
