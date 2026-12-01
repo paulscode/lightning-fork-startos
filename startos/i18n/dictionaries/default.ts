@@ -758,7 +758,7 @@ const dict = {
   "Read directly (they see this server's IP address)": 784,
   "Through my SOCKS5 proxy (they see the proxy's address)": 785,
   'Proxy': 786,
-  "socks5://host:port, or socks5://user:password@host:port: for instance a VPN's SOCKS5 proxy on your network.": 787,
+  "socks5://host:port, or socks5://user:password@host:port: for instance a VPN's SOCKS5 proxy on your network. A saved user and password are not shown: leave the address as it is to keep them, or enter them again to change them. To remove them, save Tor only first.": 787,
   'Write the proxy as socks5://host:port or socks5://user:password@host:port. In the user and password, write characters other than letters, digits and - . _ ~ ! $ & ( ) * + , = as %XX (a space is %20).': 788,
   'Market read': 789,
   'Over Tor': 790,

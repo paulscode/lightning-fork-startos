@@ -3,9 +3,15 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.2.1:0',
+  version: '0.21.8-beta.24.3:0',
   releaseNotes: {
-    en_US: `- Dashboard 1.3.2-blake2b.24.2.1: the payments list shows your newest payments. It showed the first 100 the node had made, so on a node with more, the latest never appeared (from Kilombino).
+    en_US: `- The bridge, when Tor cannot read the price: it now tries again at once on a new Tor circuit, which most likely leaves through another exit. NonKYC has refused Tor's exits before, and while it does the bridge quotes nothing. A new choice in Bridge, When Tor Cannot Read the Price, lets the bridge read NonKYC and CoinCodex directly or through a SOCKS5 proxy of yours (a VPN's, for instance) instead. It is off by default, because either way shows them an address: this server's, or the proxy's. Bridge Status shows how the price was last read (suggested by Kilombino).
+- Resize Channels: with each resize, Lightning Fork now tells the peer the most it lets the peer have in flight on the resized channel, and records the peer's own value (from Kilombino). Nothing uses these values yet; a later release will apply them.
+- Dashboard 1.3.2-blake2b.24.3: when Tor cannot read the price, the bridge's market line says so and where to change it.
+
+From 0.21.8-beta.24.2.1:0, if you are updating from an earlier version:
+
+- Dashboard 1.3.2-blake2b.24.2.1: the payments list shows your newest payments. It showed the first 100 the node had made, so on a node with more, the latest never appeared (from Kilombino).
 
 From 0.21.8-beta.24.2:0, if you are updating from an earlier version:
 
