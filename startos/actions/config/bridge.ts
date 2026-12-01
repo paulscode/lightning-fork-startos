@@ -228,7 +228,7 @@ const bridgeSpec = InputSpec.of({
           address: Value.text({
             name: i18n('Proxy'),
             description: i18n(
-              "socks5://host:port, or socks5://user:password@host:port: for instance a VPN's SOCKS5 proxy on your network.",
+              "socks5://host:port, or socks5://user:password@host:port: for instance a VPN's SOCKS5 proxy on your network. A saved user and password are not shown: leave the address as it is to keep them, or enter them again to change them. To remove them, save Tor only first.",
             ),
             default: null,
             required: true,
@@ -279,19 +279,43 @@ export function feedProxy(address: string): string {
   return s
 }
 
+// A proxy without its user and password: what the form is given back, so
+// that the saved password never leaves the server.
+function proxyShown(address: string): string {
+  const m = proxyPattern.exec(address.trim())
+  if (!m) return address
+  const scheme = address.trim().slice(0, address.trim().indexOf('://'))
+  return `${scheme.toLowerCase()}://${m[3]}:${m[4]}`
+}
+
 function feedFallbackOf(v: string | undefined): FeedFallbackInput {
   const s = (v ?? '').trim()
   if (!s || s.toLowerCase() === 'off') return { selection: 'off', value: {} }
   if (s.toLowerCase() === 'direct') return { selection: 'direct', value: {} }
-  return { selection: 'proxy', value: { address: s } }
+  return { selection: 'proxy', value: { address: proxyShown(s) } }
 }
 
-function feedFallbackConf(input: FeedFallbackInput): string | undefined {
+/**
+ * What to write for the form's choice. The form shows a saved proxy without
+ * its user and password: the same proxy given back keeps the saved ones.
+ */
+function feedFallbackConf(
+  input: FeedFallbackInput,
+  saved: string | undefined,
+): string | undefined {
   switch (input.selection) {
     case 'direct':
       return 'direct'
-    case 'proxy':
-      return feedProxy(input.value.address)
+    case 'proxy': {
+      const address = feedProxy(input.value.address)
+      const before = (saved ?? '').trim()
+      return before &&
+        address !== before &&
+        proxyPattern.test(before) &&
+        address === proxyShown(before)
+        ? before
+        : address
+    }
     default:
       return undefined
   }
@@ -514,6 +538,7 @@ export const bridgeConfig = sdk.Action.withInput(
         ...bridgeOff,
         'bridgerpc.feedfallback': feedFallbackConf(
           input.feedFallback as FeedFallbackInput,
+          current?.['bridgerpc.feedfallback'],
         ),
       })
       return
@@ -534,6 +559,7 @@ export const bridgeConfig = sdk.Action.withInput(
       )
     const feedFallback = feedFallbackConf(
       input.feedFallback as FeedFallbackInput,
+      current?.['bridgerpc.feedfallback'],
     )
 
     const common = {
