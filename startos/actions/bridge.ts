@@ -173,7 +173,7 @@ export const bridgeStatus = sdk.Action.withoutInput(
                 )
               : i18n('Reading the market'),
             i18n(
-              "SHA256 coin per BLAKE2b coin: NonKYC's BTCB2_BTC price, checked against its BTCB2_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).",
+              "SHA256 coin per BLAKE2b coin: NonKYC's XBT_BTC price, checked against its XBT_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).",
             ),
           ),
           ...(status.market_route
