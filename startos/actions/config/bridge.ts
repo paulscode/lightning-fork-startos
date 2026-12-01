@@ -251,7 +251,7 @@ type FeedFallbackInput =
 // feedProxyPattern), the same pattern: one LND refuses keeps it from starting.
 // Characters in the user and password other than these are written %XX.
 const proxyPattern =
-  /^socks5h?:\/\/(?:((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})+)(?::((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})*))?@)?([A-Za-z0-9](?:[A-Za-z0-9\-.]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\]):([0-9]{1,5})\/?$/i
+  /^socks5h?:\/\/(?:((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})+)(?::((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})*))?@)?([A-Za-z0-9](?:[A-Za-z0-9\-.]*[A-Za-z0-9])?):([0-9]{1,5})\/?$/i
 
 // The length of a user or password once its %XX are read, in bytes.
 const decodedLength = (s: string) => s.length - 2 * (s.split('%').length - 1)
