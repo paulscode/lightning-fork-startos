@@ -3,7 +3,7 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.2:1',
+  version: '0.21.8-beta.24.2.1:0',
   releaseNotes: {
     en_US: `- Dashboard 1.3.2-blake2b.24.2.1: the payments list shows your newest payments. It showed the first 100 the node had made, so on a node with more, the latest never appeared (from Kilombino).
 
@@ -106,6 +106,13 @@ Lightning Fork 0.21.8-beta-blake2b.24.2, dashboard 1.3.2-blake2b.24.`,
     // to it: `up` alone gives it no path, the migration throws "cannot
     // migrate", and the update fails. 0.21.8-beta.24:0 compares equal and
     // needs nothing. Keep this while the test build can still be installed.
+    //
+    // It also breaks a revision-only bump (0.21.8-beta.24.2:0 to :1): the
+    // SDK's normalize() folds "<=0.21.8-beta.24.2:1 || =0.21.8-beta.24:1"
+    // into "<=0.21.8-beta.24:1", which leaves out every 24.1 and 24.2
+    // release, and StartOS refuses the update. A new prerelease part
+    // (24.2.1:0) normalizes correctly; check canMigrateFrom with
+    // `start-cli s9pk inspect <s9pk> manifest` before each release.
     other: { '=0.21.8-beta.24:1': { up: completeNextcloudUrl } },
   },
 })
