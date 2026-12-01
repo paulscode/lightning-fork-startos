@@ -199,6 +199,12 @@ SHA256 chain with outbound liquidity, and it stays off until you turn it on.
 3. **The rate** follows the market (NonKYC), read live: there is nothing to
    set. Set your **Fee** in **Bridge** (1.5% by default). **Bridge Status**
    shows the rate, your fees, and whether the bridge is serving and why not.
+   The price is read over Tor. If Tor cannot read NonKYC (NonKYC has refused
+   Tor before), the bridge quotes nothing until it can, unless **When Tor
+   Cannot Read the Price** in **Bridge** lets it read the price directly
+   (NonKYC then sees this server's IP address) or through a SOCKS5 proxy of
+   yours, a VPN's for instance.
+   **Market read** in **Bridge Status** says how the price was last read.
 4. **Add Bridge Participant:** makes a bridge code for one person, which they
    add in their dashboard. It needs an onion address on the REST LND Connect
    interface. A code is a credential: send it privately.

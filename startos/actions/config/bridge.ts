@@ -25,7 +25,8 @@ const { InputSpec, Value, Variants } = sdk
 // behind. The certificate, macaroon and journal stay on disk.
 // Off keeps how to reach the SHA256 node (bridgerpc.sha256.*): a bridge off
 // with a payment unfinished finishes it through that node, quoting nothing,
-// and stops (Lightning Fork's draining mode).
+// and stops (Lightning Fork's draining mode). It keeps how the price is read
+// too (bridgerpc.feedfallback), which that payment is checked against.
 const bridgeOff = {
   'bridgerpc.enabled': undefined,
   'bridgerpc.tosha256': undefined,
@@ -204,7 +205,97 @@ const bridgeSpec = InputSpec.of({
     integer: true,
     units: 'sats',
   }),
+  // bridgerpc.feedfallback: reading around Tor shows the price sites an
+  // address, so it is never done unless chosen here.
+  feedFallback: Value.union({
+    name: i18n('When Tor Cannot Read the Price'),
+    description: i18n(
+      "The bridge reads NonKYC's and CoinCodex's prices over Tor, and tries again on a new Tor circuit when a read fails. If Tor still cannot read NonKYC, because NonKYC refuses Tor or is down, the bridge quotes nothing until it can. You can let it read them another way instead, which shows them an address: this server's, or your proxy's. That way is then used whenever Tor cannot read them, including while NonKYC is down.",
+    ),
+    default: 'off',
+    variants: Variants.of({
+      off: {
+        name: i18n('Tor only: quote nothing until Tor can read it'),
+        spec: InputSpec.of({}),
+      },
+      direct: {
+        name: i18n("Read directly (they see this server's IP address)"),
+        spec: InputSpec.of({}),
+      },
+      proxy: {
+        name: i18n("Through my SOCKS5 proxy (they see the proxy's address)"),
+        spec: InputSpec.of({
+          address: Value.text({
+            name: i18n('Proxy'),
+            description: i18n(
+              "socks5://host:port, or socks5://user:password@host:port: for instance a VPN's SOCKS5 proxy on your network.",
+            ),
+            default: null,
+            required: true,
+            masked: true,
+            placeholder: 'socks5://192.168.1.20:1080',
+          }),
+        }),
+      },
+    }),
+  }),
 })
+
+// The fallback as LND takes it (bridgerpc.feedfallback), and back.
+type FeedFallbackInput =
+  | { selection: 'off'; value: Record<string, never> }
+  | { selection: 'direct'; value: Record<string, never> }
+  | { selection: 'proxy'; value: { address: string } }
+
+// The only form of proxy LND takes (lnrpc/bridgerpc/feed_route.go
+// feedProxyPattern), the same pattern: one LND refuses keeps it from starting.
+// Characters in the user and password other than these are written %XX.
+const proxyPattern =
+  /^socks5h?:\/\/(?:((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})+)(?::((?:[A-Za-z0-9\-._~!$&()*+,=]|%[0-9A-Fa-f]{2})*))?@)?([A-Za-z0-9](?:[A-Za-z0-9\-.]*[A-Za-z0-9])?):([0-9]{1,5})\/?$/i
+
+// The length of a user or password once its %XX are read, in bytes.
+const decodedLength = (s: string) => s.length - 2 * (s.split('%').length - 1)
+
+/**
+ * The SOCKS5 proxy, checked as LND checks it: socks5:// or socks5h://, an
+ * optional user and password, a host and a port, nothing after.
+ */
+export function feedProxy(address: string): string {
+  const s = address.trim()
+  const m = proxyPattern.exec(s)
+  const port = m ? Number(m[4]) : 0
+  if (
+    !m ||
+    port < 1 ||
+    port > 65535 ||
+    decodedLength(m[1] ?? '') > 255 ||
+    decodedLength(m[2] ?? '') > 255
+  )
+    throw new Error(
+      i18n(
+        'Write the proxy as socks5://host:port or socks5://user:password@host:port. In the user and password, write characters other than letters, digits and - . _ ~ ! $ & ( ) * + , = as %XX (a space is %20).',
+      ),
+    )
+  return s
+}
+
+function feedFallbackOf(v: string | undefined): FeedFallbackInput {
+  const s = (v ?? '').trim()
+  if (!s || s.toLowerCase() === 'off') return { selection: 'off', value: {} }
+  if (s.toLowerCase() === 'direct') return { selection: 'direct', value: {} }
+  return { selection: 'proxy', value: { address: s } }
+}
+
+function feedFallbackConf(input: FeedFallbackInput): string | undefined {
+  switch (input.selection) {
+    case 'direct':
+      return 'direct'
+    case 'proxy':
+      return feedProxy(input.value.address)
+    default:
+      return undefined
+  }
+}
 
 /**
  * The node on the SHA256 chain chosen for the bridge's own node, checked:
@@ -343,7 +434,9 @@ export const bridgeConfig = sdk.Action.withInput(
               ),
             },
           }
-    if (!c?.['bridgerpc.enabled']) return { enabled: false, sha256 }
+    const feedFallback = feedFallbackOf(c?.['bridgerpc.feedfallback'])
+    if (!c?.['bridgerpc.enabled'])
+      return { enabled: false, sha256, feedFallback }
     return {
       enabled: true,
       sha256,
@@ -369,6 +462,7 @@ export const bridgeConfig = sdk.Action.withInput(
         c['bridgerpc.maxswapmsat'] !== undefined
           ? Math.round(c['bridgerpc.maxswapmsat'] / 1000)
           : 150000,
+      feedFallback,
     }
   },
 
@@ -416,7 +510,12 @@ export const bridgeConfig = sdk.Action.withInput(
             input.sha256.value.bitcoin as Sha256BackendId,
           ),
         })
-      await lndConfFile.merge(effects, bridgeOff)
+      await lndConfFile.merge(effects, {
+        ...bridgeOff,
+        'bridgerpc.feedfallback': feedFallbackConf(
+          input.feedFallback as FeedFallbackInput,
+        ),
+      })
       return
     }
 
@@ -433,6 +532,9 @@ export const bridgeConfig = sdk.Action.withInput(
       throw new Error(
         i18n('The smallest swap must not be larger than the largest.'),
       )
+    const feedFallback = feedFallbackConf(
+      input.feedFallback as FeedFallbackInput,
+    )
 
     const common = {
       'bridgerpc.enabled': true,
@@ -451,6 +553,7 @@ export const bridgeConfig = sdk.Action.withInput(
       'bridgerpc.minswapmsat': input.minSwapSats * 1000,
       'bridgerpc.maxswapmsat': input.maxSwapSats * 1000,
       'bridgerpc.ratemaxage': undefined,
+      'bridgerpc.feedfallback': feedFallback,
     }
 
     // Lightning Fork runs the SHA256 node: nothing to dial or check here.

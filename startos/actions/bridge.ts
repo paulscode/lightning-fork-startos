@@ -21,6 +21,7 @@ type BridgeStatus = {
   rate_expires_at: string
   rate_source?: string
   rate_cross_check?: number
+  market_route?: string
   rate_volatility?: number
   fee_to_sha256?: number
   fee_to_blake2b?: number
@@ -76,6 +77,29 @@ const single = (name: string, value: string, description?: string) => ({
   qr: false,
   masked: false,
 })
+
+// How the bridge last read the market (Status market_route).
+const marketRoute = (route: string) => {
+  switch (route) {
+    case 'tor':
+      return i18n('Over Tor')
+    case 'direct':
+      return i18n('Directly (Tor is off)')
+    case 'fallback':
+      return i18n(
+        "Not over Tor, which could not reach NonKYC, but as Bridge settings allow: NonKYC sees this server's address or your proxy's",
+      )
+    case 'tor_failed':
+      return i18n(
+        'Not read: Tor could not reach NonKYC. If NonKYC is refusing Tor, the setting “When Tor Cannot Read the Price” in Bridge can let the bridge read it another way.',
+      )
+    case 'all_failed':
+      return i18n(
+        'Not read: neither Tor nor the way chosen in Bridge settings could reach NonKYC.',
+      )
+  }
+  return literal(route)
+}
 
 export const bridgeStatus = sdk.Action.withoutInput(
   // id
@@ -152,6 +176,15 @@ export const bridgeStatus = sdk.Action.withoutInput(
               "SHA256 coin per BLAKE2b coin: NonKYC's BTCB2_BTC price, checked against its BTCB2_USDT price and CoinCodex's. While the market cannot be read, or the prices disagree, the bridge quotes nothing (State says why).",
             ),
           ),
+          ...(status.market_route
+            ? [
+                single(
+                  i18n('Market read'),
+                  marketRoute(status.market_route),
+                  i18n("How the bridge last read NonKYC's price."),
+                ),
+              ]
+            : []),
           ...(status.fee_to_sha256
             ? [
                 single(

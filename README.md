@@ -299,7 +299,16 @@ stops once it is done). The Bridge health check and Bridge Status stay while
 those keys are there, to show it. What counts as unfinished is Lightning
 Fork's own `unfinished` count, which leaves out lost payments (final). The files, the journal and a supervised node stay. Turning it off, or moving it to another
 node, is refused while `lncli bridge status` shows swaps in flight or needing
-the operator. The bridge dials without Tor. A bridge that cannot reach its
+the operator. The bridge dials its SHA256 node without Tor. LND reads the
+market (NonKYC, CoinCodex, CoinGecko, mempool.space) through Tor whenever
+`tor.active` is set, clearnet targets included, and retries a failed read on a
+new circuit; **When Tor Cannot Read the Price** in **Bridge** writes
+`bridgerpc.feedfallback` (unset, `direct`, or a `socks5://` proxy, checked
+against the same pattern LND uses before saving, because a value LND refuses
+keeps it from starting) to read NonKYC and CoinCodex around Tor whenever that
+fails too, whatever the reason. Turning the bridge off keeps it, for a payment
+still being finished. Bridge Status shows Status `market_route` as
+**Market read**. A bridge that cannot reach its
 node stays down and tries again while LND runs as usual; Bridge Status says
 why. **Bridge Status** and **Add Bridge Participant** run
 `lncli bridge status|info|code` and are hidden while the bridge is

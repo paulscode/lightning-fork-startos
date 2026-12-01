@@ -213,6 +213,7 @@ export const shape = z.object({
   'bridgerpc.maxswapmsat': iniNumber,
   'bridgerpc.minswapmsat': iniNumber,
   'bridgerpc.ratemaxage': iniString,
+  'bridgerpc.feedfallback': iniString,
 })
 
 export type LndConf = z.infer<typeof shape>

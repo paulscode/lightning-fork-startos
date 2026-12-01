@@ -751,6 +751,22 @@ const dict = {
   'LND did not answer while creating the wallet, and it could not be told whether the wallet was written. Run Initialize Wallet again: if it reports that a wallet already exists, the wallet was created, and Show Credentials shows its seed.': 778,
   'Revoke Macaroons could not be confirmed': 779,
   'LND took the request for a new macaroon root key but did not confirm it after 3 tries, so earlier macaroons may still work. Lightning Fork keeps running and tries again at its next start. If this repeats, check that LND has enough time and disk to start, then run Revoke Macaroons again.': 780,
+  // When Tor cannot read the price (bridgerpc.feedfallback)
+  'When Tor Cannot Read the Price': 781,
+  "The bridge reads NonKYC's and CoinCodex's prices over Tor, and tries again on a new Tor circuit when a read fails. If Tor still cannot read NonKYC, because NonKYC refuses Tor or is down, the bridge quotes nothing until it can. You can let it read them another way instead, which shows them an address: this server's, or your proxy's. That way is then used whenever Tor cannot read them, including while NonKYC is down.": 782,
+  'Tor only: quote nothing until Tor can read it': 783,
+  "Read directly (they see this server's IP address)": 784,
+  "Through my SOCKS5 proxy (they see the proxy's address)": 785,
+  'Proxy': 786,
+  "socks5://host:port, or socks5://user:password@host:port: for instance a VPN's SOCKS5 proxy on your network.": 787,
+  'Write the proxy as socks5://host:port or socks5://user:password@host:port. In the user and password, write characters other than letters, digits and - . _ ~ ! $ & ( ) * + , = as %XX (a space is %20).': 788,
+  'Market read': 789,
+  'Over Tor': 790,
+  'Directly (Tor is off)': 791,
+  "Not over Tor, which could not reach NonKYC, but as Bridge settings allow: NonKYC sees this server's address or your proxy's": 792,
+  'Not read: Tor could not reach NonKYC. If NonKYC is refusing Tor, the setting “When Tor Cannot Read the Price” in Bridge can let the bridge read it another way.': 793,
+  'Not read: neither Tor nor the way chosen in Bridge settings could reach NonKYC.': 794,
+  "How the bridge last read NonKYC's price.": 795,
 } as const
 
 /**
