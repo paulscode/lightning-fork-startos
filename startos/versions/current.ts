@@ -3,11 +3,15 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.4:0',
+  version: '0.21.8-beta.24.5:0',
   releaseNotes: {
-    en_US: `- The bridge reads NonKYC's market again. NonKYC renamed the coin from BTCB2 to XBT on 2026-12-01, and since then a bridge following the market has quoted nothing, because the old name no longer answers. It now reads the XBT_BTC and XBT_USDT markets, and only while NonKYC names the market Bitcoin Blake2B, so a ticker later given to another coin is never read as this one (reported by Kilombino). In the dashboard, fiat amounts and the market rate that SHA256 invoice payments are checked against read the XBT markets the same way.
+    en_US: `- Resize Channels: a resize now raises how much a channel can have in flight at once. That limit is set at opening from the channel's size (99% of it), and a resize never changed it, so a channel opened at 1,000,000 sat and resized to 2,000,000 still refused more than 990,000 sat in flight, however large the balance. It now rises with the new size after the next reconnection once the resize counts, and never goes down. This node accepts the higher amount from its peer from then on, and sends it only to a peer running this release or later (an earlier one still holds it to the opening limit). Its own payments use the new limit from the reconnection after that, and the channel's max HTLC, as shown to the network, rises with it unless you set your own. Resizes made while both nodes ran 0.21.8-beta.24.4 count too, with no new resize needed (from Kilombino).
+
+From 0.21.8-beta.24.4:0, if you are updating from an earlier version:
+
+- The bridge reads NonKYC's market again. NonKYC renamed the coin from BTCB2 to XBT on 2026-12-01, and since then a bridge following the market has quoted nothing, because the old name no longer answers. It now reads the XBT_BTC and XBT_USDT markets, and only while NonKYC names the market Bitcoin Blake2B, so a ticker later given to another coin is never read as this one (reported by Kilombino). In the dashboard, fiat amounts and the market rate that SHA256 invoice payments are checked against read the XBT markets the same way.
 - The bridge, when Tor cannot read the price: it now tries again at once on a new Tor circuit, which most likely leaves through another exit. NonKYC has refused Tor's exits before, and while it does the bridge quotes nothing. A new choice in Bridge, When Tor Cannot Read the Price, lets the bridge read NonKYC and CoinCodex directly or through a SOCKS5 proxy of yours (a VPN's, for instance) instead. It is off by default, because either way shows them an address: this server's, or the proxy's. Bridge Status shows how the price was last read (suggested by Kilombino).
-- Resize Channels: with each resize, Lightning Fork now tells the peer the most it lets the peer have in flight on the resized channel, and records the peer's own value (from Kilombino). Nothing uses these values yet; a later release will apply them.
+- Resize Channels: with each resize, Lightning Fork now tells the peer the most it lets the peer have in flight on the resized channel, and records the peer's own value (from Kilombino). 0.21.8-beta.24.5:0 applies them.
 - Dashboard 1.3.2-blake2b.24.4: the XBT markets (see above), and when Tor cannot read the price, the bridge's market line says so and where to change it.
 
 From 0.21.8-beta.24.2.1:0, if you are updating from an earlier version:
