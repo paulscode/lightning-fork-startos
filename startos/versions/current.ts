@@ -3,9 +3,14 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.5:0',
+  version: '0.21.8-beta.24.6:0',
   releaseNotes: {
-    en_US: `- Resize Channels: a resize now raises how much a channel can have in flight at once. That limit is set at opening from the channel's size (99% of it), and a resize never changed it, so a channel opened at 1,000,000 sat and resized to 2,000,000 still refused more than 990,000 sat in flight, however large the balance. It now rises with the new size after the next reconnection once the resize counts, and never goes down. This node accepts the higher amount from its peer from then on, and sends it only to a peer running this release or later (an earlier one still holds it to the opening limit). Its own payments use the new limit from the reconnection after that, and the channel's max HTLC, as shown to the network, rises with it unless you set your own. Resizes made while both nodes ran 0.21.8-beta.24.4 count too, with no new resize needed (from Kilombino).
+    en_US: `- Offers: paying an offer from a private node whose only channel is with this node now works. The private node made the invoice but could never send it back, because this node told it to reply through one of its other peers, which the private node can't reach, and the payment timed out. It now asks for the reply over the channel the two nodes share. Only the paying node needs this release (reported by GaltRanch).
+- Resize Channels: the channel list (\`lncli listchannels\`, and apps that read it) now shows the reserves and the in-flight limit in force on the current connection. It showed the stored values, which can be higher than what this node's own payments keep to on the reconnection where a limit rises, or after the peer goes back to an earlier release (from Kilombino).
+
+From 0.21.8-beta.24.5:0, if you are updating from an earlier version:
+
+- Resize Channels: a resize now raises how much a channel can have in flight at once. That limit is set at opening from the channel's size (99% of it), and a resize never changed it, so a channel opened at 1,000,000 sat and resized to 2,000,000 still refused more than 990,000 sat in flight, however large the balance. It now rises with the new size after the next reconnection once the resize counts, and never goes down. This node accepts the higher amount from its peer from then on, and sends it only to a peer running this release or later (an earlier one still holds it to the opening limit). Its own payments use the new limit from the reconnection after that, and the channel's max HTLC, as shown to the network, rises with it unless you set your own. Resizes made while both nodes ran 0.21.8-beta.24.4 count too, with no new resize needed (from Kilombino).
 
 From 0.21.8-beta.24.4:0, if you are updating from an earlier version:
 
