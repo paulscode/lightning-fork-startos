@@ -181,19 +181,15 @@ export const mempoolAppsEnv = async (
       // it as a URL: the LAN name for a browser on the LAN, the onion
       // address for a page opened over Tor.
       const addresses = await sdk.host
-        .get(
-          effects,
-          { hostId: mempoolUiHostId, packageId: id },
-          (host) => {
-            const info =
-              host?.bindings?.[mempoolUiPort]?.interfaces?.webui?.addressInfo
-            const urls = (info?.format() ?? []) as string[]
-            return {
-              lan: urls.filter((u) => /\.local(:\d+)?\/?$/.test(u)),
-              onion: urls.filter((u) => /\.onion(:\d+)?\/?$/.test(u)),
-            }
-          },
-        )
+        .get(effects, { hostId: mempoolUiHostId, packageId: id }, (host) => {
+          const info =
+            host?.bindings?.[mempoolUiPort]?.interfaces?.webui?.addressInfo
+          const urls = (info?.format() ?? []) as string[]
+          return {
+            lan: urls.filter((u) => /\.local(:\d+)?\/?$/.test(u)),
+            onion: urls.filter((u) => /\.onion(:\d+)?\/?$/.test(u)),
+          }
+        })
         .once()
       if (addresses?.lan[0]) env[`${prefix}_UI_URL`] = addresses.lan[0]
       if (addresses?.onion[0]) {

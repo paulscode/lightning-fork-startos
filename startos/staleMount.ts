@@ -17,7 +17,10 @@ type Status = Awaited<ReturnType<T.Effects['getStatus']>>
  * later, is not a change, so a node going down restarts nothing; its next
  * start does, once ready.
  */
-export class DependencyStart extends utils.MappedWatchable<Status, number | null> {
+export class DependencyStart extends utils.MappedWatchable<
+  Status,
+  number | null
+> {
   protected readonly label = 'DependencyStart'
 
   constructor(

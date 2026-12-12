@@ -1,7 +1,12 @@
 import { T } from '@start9labs/start-sdk'
 import { autoconfig as bitcoindAutoconfig } from 'bitcoin-core-startos/startos/actions/config/autoconfig'
 import { autoconfig as companionAutoconfig } from 'knots-blake2b-startos/startos/actions/config/autoconfig'
-import { BackendId, backends, defaultBackend, Sha256BackendId } from './backends'
+import {
+  BackendId,
+  backends,
+  defaultBackend,
+  Sha256BackendId,
+} from './backends'
 import { sha256Backends, sha256WalletExists } from './sha256Node'
 import { lndConfFile } from './fileModels/lnd.conf'
 import { storeJson } from './fileModels/store.json'
@@ -60,7 +65,8 @@ async function zmqTask(effects: T.Effects, id: BackendId) {
     await sdk.action.clearTask(effects, `${id}:autoconfig`)
     return
   }
-  const autoconfig = id === 'bitcoind' ? bitcoindAutoconfig : companionAutoconfig
+  const autoconfig =
+    id === 'bitcoind' ? bitcoindAutoconfig : companionAutoconfig
   await sdk.action.createTask(effects, id, autoconfig, 'critical', {
     input: {
       kind: 'partial',

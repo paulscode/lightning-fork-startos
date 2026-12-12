@@ -41,7 +41,8 @@ export const backupChannelsNow = sdk.Action.withoutInput(
       { imageId: 'lnd' },
       mainMounts,
       'backup-channels-now',
-      async (sub) => sub.exec(['sh', backupAgentScript, '--once'], { timeout: 110_000 }),
+      async (sub) =>
+        sub.exec(['sh', backupAgentScript, '--once'], { timeout: 110_000 }),
     )
     const done = (message: string) => ({
       version: '1' as const,

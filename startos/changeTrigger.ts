@@ -69,9 +69,7 @@ export function changeTrigger(
         await signal.wait(
           seen,
           // A check that is waiting reports `starting` with `waiting: true`.
-          !lastResult || lastResult === 'starting'
-            ? fastMs
-            : ms,
+          !lastResult || lastResult === 'starting' ? fastMs : ms,
         )
         seen = signal.version
         yield
