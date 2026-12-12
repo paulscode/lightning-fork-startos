@@ -3,9 +3,16 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.7:0',
+  version: '0.21.8-beta.24.8:0',
   releaseNotes: {
-    en_US: `- Requires StartOS 0.4.3 or newer: this release is built with Start9's newer packaging kit (start-sdk 5). A server on an older StartOS is not offered it; update StartOS first. LND restarts once after the update, as the addresses it reads its Bitcoin node at are rewritten in the new form.
+    en_US: `- Requires StartOS 0.4.3 or newer, as 0.21.8-beta.24.7:0 did. A server on an older StartOS is not offered it; update StartOS first.
+- Offers that don't name your node: in the dashboard, tick Keep my node private when you make an offer (or \`lncli offer create --no_issuer_id\`). The offer leaves out your node's id, and payers reach your node only through one of your channel peers, so all they can tell is that your node is one of that peer's neighbours. The offer then depends on that peer: if the channel closes, or the peer goes offline or stops relaying, it can't be paid until you make a new one, and the dashboard warns you when that happens. Payers pay slightly more in routing fees, as the fees shown to them are rounded up. It needs a channel with a peer that is online and relays onion messages, and isn't available with a remote signer. The node can still be found by someone who controls that peer or puts real effort in; the Lightning Fork documentation on offers lists what is and isn't hidden (asked for by a user).
+- An invoice with blinded paths, such as an offer's invoice, is now paid only through its paths. A payment sent straight to this node with the invoice's payment hash fails as an unknown payment. Before, it could settle the invoice, which also showed which node had issued it. Wallets pay these invoices through their paths, so payments that work today keep working.
+- Dashboard 1.3.2-blake2b.24.8: the Keep my node private choice, a Private badge on those offers, and a warning naming the peer when one can't be paid.
+
+From 0.21.8-beta.24.7:0, if you are updating from an earlier version:
+
+- Requires StartOS 0.4.3 or newer: this release is built with Start9's newer packaging kit (start-sdk 5). LND restarts once after the update, as the addresses it reads its Bitcoin node at are rewritten in the new form.
 - Resize Channels: after a resize that adds funds, the largest single payment the channel carries (its max HTLC, as shown to the network) now grows with the channel when the old size was what limited it, as with a Core Lightning peer. It stayed at the old size, so this node's own payments above it in one part found no route (reported by Kilombino). Channels resized before this release catch up at their next reconnection. A max HTLC you set yourself stays as you set it.
 - Resize Channels: on the reconnection where a resize's higher in-flight limit takes effect, a channel policy change (\`lncli updatechanpolicy\`, or an app that sets fees and limits) no longer accepts a max HTLC above what this node's own payments keep to on that connection.
 - Resize Channels: the first reconnection after a resize no longer sends the peer the channel's old announcement messages, which the Core Lightning port could refuse and drop the connection once over (from Kilombino).
