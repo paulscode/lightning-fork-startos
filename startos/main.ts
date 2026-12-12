@@ -158,7 +158,7 @@ function graphSyncMessage(info: GetInfo, pendingSince: number | null) {
 }
 
 // What `backup-agent.sh --pull` prints.
-const pullSummary = z.object({
+const pullSummary = z.looseObject({
   retrieved: z.array(z.enum(['gdrive', 'dropbox', 'nextcloud', 'sftp'])),
   unreachable: z.array(backupFailureShape),
 })

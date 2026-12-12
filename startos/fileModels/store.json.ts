@@ -7,7 +7,7 @@ import {
 } from '../backends'
 import { sdk } from '../sdk'
 
-export const shape = z.object({
+export const shape = z.looseObject({
   // Which Bitcoin node to run against. `.catch()` so an absent or unreadable
   // store still yields a resolvable backend.
   backend: z
@@ -56,7 +56,7 @@ export const shape = z.object({
   // root key id is a uint64, kept as a string to keep every digit.
   bridgeParticipants: z
     .array(
-      z.object({
+      z.looseObject({
         rootKeyId: z.string(),
         label: z.string(),
         createdAt: z.string(),

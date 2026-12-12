@@ -40,7 +40,7 @@ const iniBoolean = z
 
 // This shape is loose, so a key deleted from it stays in the file, live and
 // unreachable — retire one with z.undefined().catch(undefined).
-export const shape = z.object({
+export const shape = z.looseObject({
   // ──── Enforced (StartOS) ────
   // Upstream defaults this to 3; pinned off here since an early commit with no
   // rationale. Two things to know before changing it. The check issues
