@@ -11,9 +11,12 @@ export const bitcoindMnt = '/mnt/bitcoin'
 export const mainVolumeHost = '/media/startos/volumes/main'
 export const dashboardVolumeHost = '/media/startos/volumes/dashboard'
 
-// For untrusted text passed as an i18n parameter: the SDK substitutes with
-// String.replace, which reads `$&`, `$'` and `` $` `` in the value as patterns.
-export const literal = (text: string) => text.replace(/\$/g, '$$$$')
+// For untrusted text passed as an i18n parameter. start-sdk 2 substituted
+// with String.replace, which reads `$&`, `$'` and `` $` `` in the value as
+// patterns, so this doubled every `$`. From 3.0.3 the SDK inserts a value
+// verbatim, and doubling would show `$$`; it is kept, as the identity, to mark
+// where text from outside the package reaches a message.
+export const literal = (text: string) => text
 // The watchtower *server* database (client sessions + their state-update
 // backups), distinct from the wtclient db under data/graph. Deleted whenever
 // the server is disabled — by the action and, as a backstop, by the migration.
