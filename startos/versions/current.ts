@@ -3,9 +3,15 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.8:0',
+  version: '0.21.8-beta.24.9:0',
   releaseNotes: {
     en_US: `- Requires StartOS 0.4.3 or newer, as 0.21.8-beta.24.7:0 did. A server on an older StartOS is not offered it; update StartOS first.
+- Coins mined to this wallet: a block's reward paid straight to the node's wallet can't be spent until the network would relay a spend of it, which on this chain can take months, and until then it isn't in your balance. The dashboard now says so: a note above the transaction list gives how much is maturing and when it can be spent, each reward reads Mining reward with its wait, and a send or a channel open that it can't cover says the money is there but still maturing. Max already left these coins out. \`lncli listchaintxns\` shows from which block a reward can be spent (\`spendable_height\`), and \`lncli listunspent --include_immature\` lists the rewards still maturing.
+- After RDTS expires on 2027-09-01, Bitcoin Knots needs only 100 blocks again for coins mined from then on. The wallet now follows that too, finding where the change falls on the chain itself, rather than holding such coins for 180 days. Until then nothing changes.
+- Dashboard 1.3.2-blake2b.24.9: the maturing coins (see above), and the same figures in the phone app's API for the next app release.
+
+From 0.21.8-beta.24.8:0, if you are updating from an earlier version:
+
 - Offers that don't name your node: in the dashboard, tick Keep my node private when you make an offer (or \`lncli offer create --no_issuer_id\`). The offer leaves out your node's id, and payers reach your node only through one of your channel peers, so all they can tell is that your node is one of that peer's neighbours. The offer then depends on that peer: if the channel closes, or the peer goes offline or stops relaying, it can't be paid until you make a new one, and the dashboard warns you when that happens. Payers pay slightly more in routing fees, as the fees shown to them are rounded up. It needs a channel with a peer that is online and relays onion messages, and isn't available with a remote signer. The node can still be found by someone who controls that peer or puts real effort in; the Lightning Fork documentation on offers lists what is and isn't hidden (asked for by a user).
 - An invoice with blinded paths, such as an offer's invoice, is now paid only through its paths. A payment sent straight to this node with the invoice's payment hash fails as an unknown payment. Before, it could settle the invoice, which also showed which node had issued it. Wallets pay these invoices through their paths, so payments that work today keep working.
 - Dashboard 1.3.2-blake2b.24.8: the Keep my node private choice, a Private badge on those offers, and a warning naming the peer when one can't be paid.
