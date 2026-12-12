@@ -8,7 +8,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine AS builder
 
 ARG LIGHTNING_FORK_REPO=https://github.com/paulscode/lightning-fork
-ARG LIGHTNING_FORK_REF=3eb32146df54a9e666ee1b7b6c44d48fdb68c0c5
+ARG LIGHTNING_FORK_REF=efddb783066d43cedd62705d77067e9b4293de2f
 ARG TARGETOS
 ARG TARGETARCH
 
