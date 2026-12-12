@@ -354,11 +354,14 @@ workspace's `release.sh` stages universal builds for the registry.
   Lightning Fork's own node, and always for the bridge's SHA256 node, pruned
   or not (see `AGENTS.md`); that node logs *Config 'routing.assumechanvalid'
   is deprecated, please remove it* at each start, which is expected.
-- **A check that never finishes cannot block a stop.** start-sdk awaits each
-  health check's run with no limit, and a stop waits for every check before
-  the daemon it requires, so one call that never returned would hold up Stop,
-  updates and restarts (as in Bitcoin Knots (BLAKE2b) Companion before
-  29.5.0:1). Every readiness check here goes through `startos/boundedCheck.ts`:
+- **A check that never finishes cannot block a stop or freeze its check.**
+  start-sdk awaits each health check's run with no limit before the next.
+  Under start-sdk 2 a stop also waited for every check before the daemon it
+  requires, so one call that never returned would hold up Stop, updates and
+  restarts (as in Bitcoin Knots (BLAKE2b) Companion before 29.5.0:1); start-sdk
+  5 stops without waiting and aborts the signal it hands each run, which the
+  checks pass to the commands they run, so a stop kills them. Every readiness
+  check here goes through `startos/boundedCheck.ts`:
   a run still pending after 3 minutes is left behind, the check repeats its
   last result twice and then reads *This check has not finished after 3
   minutes* (`starting`, never `failure`), and no second run starts while one

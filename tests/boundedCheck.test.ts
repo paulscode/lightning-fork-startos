@@ -199,3 +199,39 @@ test('model: with the bound, the same stop finishes', async () => {
   await sleep(10)
   assert.equal(await within(loop.stop(), MS * 5), 'returned')
 })
+
+test('the signal SDK 5 passes is handed to the run, so stopping can abort its command', async () => {
+  let seen: AbortSignal | undefined
+  const check = bounded(
+    async (signal?: AbortSignal) => {
+      seen = signal
+      return ok('fine')
+    },
+    unanswered,
+    MS,
+  )
+  const controller = new AbortController()
+  await check(controller.signal)
+  assert.equal(seen, controller.signal)
+  controller.abort()
+  assert.equal(seen?.aborted, true)
+})
+
+test('a new session does not wait on a run its stopped session left pending', async () => {
+  const signals: (AbortSignal | undefined)[] = []
+  const check = bounded(
+    (signal?: AbortSignal) => {
+      signals.push(signal)
+      return (signals.length === 1 ? never() : Promise.resolve(ok('fresh'))) as any
+    },
+    unanswered,
+    MS,
+  )
+  const first = new AbortController()
+  assert.deepEqual(await check(first.signal), unanswered())
+  first.abort()
+  const second = new AbortController()
+  assert.deepEqual(await check(second.signal), ok('fresh'))
+  assert.equal(signals.length, 2)
+  assert.equal(signals[1], second.signal)
+})

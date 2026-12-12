@@ -640,7 +640,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // every five minutes after, have it fetch the tip block. Returns the last
   // fetch's error, or null while none has failed. Two failures in a row send
   // one notification per episode; the episode ends when LND catches up.
-  const blockFetchError = async () => {
+  const blockFetchError = async (signal?: AbortSignal) => {
     const now = Date.now()
     const probe = (blockProbe ??= {
       at: now,
@@ -649,12 +649,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
       notified: false,
     })
     if (now - probe.at < BLOCK_PROBE_INTERVAL_MS) return probe.error
-    probe.at = now
     const res = await lndSub
       .exec(['sh', '-c', fetchTipBlock, 'sh', selfGrpcHost], {
         timeout: 120_000,
+        abort: signal,
       })
       .catch(() => null)
+    // A probe cut short by a stop counts as neither a failure nor a probe,
+    // as in lnd-startos.
+    signal?.throwIfAborted()
+    probe.at = now
     if (!res) return probe.error
     if (String(res.stdout).trim() === 'fetched') {
       probe.error = null
@@ -888,7 +892,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             // Its wallet's state, which it answers without a macaroon: a port
             // that listens says only that lnd is up, which it is long before it
             // has a wallet.
-            fn: bounded(async () => {
+            fn: bounded(async (signal) => {
               const res = await sub
                 .exec(
                   [
@@ -898,7 +902,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                     `--macaroonpath=${sha256AdminMacaroon}`,
                     'state',
                   ],
-                  { timeout: 15_000 },
+                  { timeout: 15_000, abort: signal },
                 )
                 .catch(() => null)
               let state = ''
@@ -1451,7 +1455,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       .addHealthCheck('sync-progress', {
         ready: {
           display: i18n('Network and Graph Sync Progress'),
-          fn: bounded(async () => {
+          fn: bounded(async (signal) => {
             let res
             try {
               // The SDK's own timeout orphans lncli (see fetchTipBlock).
@@ -1463,9 +1467,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   `--rpcserver=${selfGrpcHost}`,
                   'getinfo',
                 ],
-                { timeout: 30_000 },
+                { timeout: 30_000, abort: signal },
               )
             } catch {
+              signal?.throwIfAborted()
               // The LND subcontainer can be momentarily absent while main is
               // re-running (e.g. Bitcoin's .cookie rotates on its restart,
               // which tears down lnd-sub to rebuild it). With no PID 1 in the
@@ -1492,7 +1497,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               if (info.synced_to_chain) {
                 blockProbe = null
               } else {
-                const error = await blockFetchError()
+                const error = await blockFetchError(signal)
                 if (error !== null) {
                   return {
                     message: i18n(
@@ -2116,7 +2121,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             starting: 10_000,
             failure: 60_000,
           }),
-          fn: bounded(async () => {
+          fn: bounded(async (signal) => {
             let res
             try {
               res = await lndSub.exec(
@@ -2128,9 +2133,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   'bridge',
                   'status',
                 ],
-                { timeout: 30_000 },
+                { timeout: 30_000, abort: signal },
               )
             } catch {
+              signal?.throwIfAborted()
               return { result: 'starting', message: i18n('LND is starting…') }
             }
             if (res.exitCode !== 0 || typeof res.stdout !== 'string') {
