@@ -701,9 +701,10 @@ const graphCacheMinutes = (v: string) =>
 
 export function fileToForm(conf: LndConf): PartialFormType {
   return {
-    // General
-    alias: conf.alias,
-    color: conf.color?.replace('#', ''),
+    // General. An empty alias= or color= reads as unset: SDK 5's text
+    // fields reject '', which would hold up the form.
+    alias: conf.alias || null,
+    color: conf.color?.replace('#', '') || null,
     'accept-keysend': conf['accept-keysend'],
     'accept-amp': conf['accept-amp'],
     debuglevel: conf.debuglevel,
