@@ -206,11 +206,12 @@ to the other package.
   `importPending.knownHosts`), and refuse an import scheduled without one.
 - The version graph below `current`: every earlier revision upgrades
   through `current`'s own migration, which is idempotent (it completes a
-  saved Nextcloud address, and leaves a complete one alone). Two exceptions
-  come from start-sdk 2.0.9's version ordering (see `UPDATING.md`): the test
-  build `0.21.8-beta.24:1` reaches it through an `other` entry, and
-  `0.21.8-beta.24:0` compares equal to `current` and runs no migration; it
-  ran the same one when it was installed.
+  saved Nextcloud address, and leaves a complete one alone). Under start-sdk
+  2.0.9's version ordering (see `UPDATING.md`) there were two exceptions: the
+  test build `0.21.8-beta.24:1` reached it through an `other` entry, and
+  `0.21.8-beta.24:0` compared equal to `current` and ran no migration. start-sdk
+  5 orders both below `current`, so both now take `up`; the `other` entry
+  stays, unused.
 
 ## Channel backups
 

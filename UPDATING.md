@@ -55,6 +55,18 @@ package's own `versionGraph.migrate` from every version in the registry and
 from any test build handed out (`npx tsx`, with a stub `effects` that has
 `setDataVersion`).
 
+start-sdk 5 orders pre-release parts in full: `0.21.8-beta.24:1` sorts below
+`0.21.8-beta.24.1:0`, and every revision of `beta.N` below `beta.N.1`. With
+`0.21.8-beta.24.6:0`, and with a next version of `0.21.8-beta.24.7:0`,
+`0.21.8-beta.24.6:1` or `0.21.8-beta.25:0`, `canMigrateFrom` is `<=current`,
+which takes every release from `0.21.4-beta.18:0` on and the test build
+`0.21.8-beta.24:1`, and the graph migrates from each through `up` (checked
+with the SDK, `versionGraph.migrate` with a stub `effects`). The paragraph
+above describes the SDK 2 releases, up to `0.21.8-beta.24.6:0`;
+`current`'s `other` entry for `0.21.8-beta.24:1` is now redundant and harmless.
+StartOS itself compares versions when it offers an update, so still check
+`canMigrateFrom` with `start-cli s9pk inspect` before each release.
+
 `lndinit` is built from its source in the Dockerfile (`LNDINIT_REF`, now
 the `v0.1.38-beta` commit, for lnd v0.21.4) with one patch,
 `patches/lndinit-fork-channeldb-version.patch`: stock lndinit refuses a
