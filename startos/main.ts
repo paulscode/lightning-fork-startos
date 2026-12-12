@@ -32,6 +32,7 @@ import {
 import { channelBackupJson } from './fileModels/channel-backup.json'
 import {
   backupAgentScript,
+  bridgeIpAddress,
   bitcoindMnt,
   chainIdentityHostPath,
   ChainIdentityStatus,
@@ -284,9 +285,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const bitcoindSettings = await getBackendBundle(effects, backend)
   // The same node, for the dashboard's sync display: host and port apart,
   // since the dashboard takes them as two variables. Split at the last
-  // colon, and unbracketed, for a bridge address that is IPv6.
-  const dashboardRpc = (() => {
-    const rpchost = bitcoindSettings['bitcoind.rpchost'] ?? '127.0.0.1:8332'
+  // colon, and unbracketed, for a bridge address that is IPv6. The host as
+  // the bridge IP, which is what the dashboard was always given (see
+  // bridgeIpAddress).
+  const dashboardRpc = await (async () => {
+    const bridged = bitcoindSettings['bitcoind.rpchost']
+    const rpchost = bridged
+      ? await bridgeIpAddress(effects, bridged)
+      : '127.0.0.1:8332'
     const colon = rpchost.lastIndexOf(':')
     const host = colon === -1 ? rpchost : rpchost.slice(0, colon)
     const port = colon === -1 ? '8332' : rpchost.slice(colon + 1)

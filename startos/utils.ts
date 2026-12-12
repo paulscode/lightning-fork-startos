@@ -41,6 +41,22 @@ export const selfGrpcHost = `127.0.0.1:${gRPCPort}`
 export const lndEnv = { GODEBUG: 'multipathtcp=0' }
 
 /**
+ * A bridge address with the OS's bridge IP in place of its host. SDK 5's
+ * `getBridgeAddress` names the host `startos.internal`, where SDK 2 gave that
+ * IP. LND and the SHA256 node resolve the name for their RPC and ZMQ
+ * connections (as lnd-startos leaves them), but the dashboard was only ever
+ * given an IP, and what it does with a name is not this package's to know.
+ * It gets this, with the port from the address (as bitcoin-core-startos
+ * does).
+ */
+export async function bridgeIpAddress(
+  effects: T.Effects,
+  address: string,
+): Promise<string> {
+  return `${await sdk.getOsIp(effects)}:${new URL(`tcp://${address}`).port}`
+}
+
+/**
  * Connection settings for lnd.conf for the selected Bitcoin node. Each
  * address is its own `.const()` on a single string, so main re-runs only when
  * an address it uses actually changes (node install/uninstall/port-change),
@@ -145,7 +161,7 @@ export const mempoolAppsEnv = async (
       api = null
     }
     if (!api) continue
-    env[`${prefix}_API`] = `http://${api}`
+    env[`${prefix}_API`] = `http://${await bridgeIpAddress(effects, api)}`
     // The installed package's own title. The id "mempool" is both Start9's
     // Mempool and the Mempool Guide build, so the dashboard cannot name it
     // from the id alone; without a title it names both.

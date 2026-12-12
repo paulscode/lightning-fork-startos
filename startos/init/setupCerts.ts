@@ -82,6 +82,10 @@ export async function writeCerts(effects: T.Effects): Promise<void> {
     .const()
 
   const hostnames = [
+    // The bridge's name, which SDK 5 hands dependents as LND's bridge
+    // address in place of the IP below; gRPC is passthrough, so a dependent
+    // that dials it checks this certificate.
+    'startos.internal',
     await sdk.getContainerIp(effects).const(),
     '127.0.0.1',
     await sdk.getOsIp(effects),
