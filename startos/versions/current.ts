@@ -3,9 +3,17 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.6:0',
+  version: '0.21.8-beta.24.7:0',
   releaseNotes: {
-    en_US: `- Offers: paying an offer from a private node whose only channel is with this node now works. The private node made the invoice but could never send it back, because this node told it to reply through one of its other peers, which the private node can't reach, and the payment timed out. It now asks for the reply over the channel the two nodes share. Only the paying node needs this release (reported by GaltRanch).
+    en_US: `- Requires StartOS 0.4.3 or newer: this release is built with Start9's newer packaging kit (start-sdk 5). A server on an older StartOS is not offered it; update StartOS first. LND restarts once after the update, as the addresses it reads its Bitcoin node at are rewritten in the new form.
+- Resize Channels: after a resize that adds funds, the largest single payment the channel carries (its max HTLC, as shown to the network) now grows with the channel when the old size was what limited it, as with a Core Lightning peer. It stayed at the old size, so this node's own payments above it in one part found no route (reported by Kilombino). Channels resized before this release catch up at their next reconnection. A max HTLC you set yourself stays as you set it.
+- Resize Channels: on the reconnection where a resize's higher in-flight limit takes effect, a channel policy change (\`lncli updatechanpolicy\`, or an app that sets fees and limits) no longer accepts a max HTLC above what this node's own payments keep to on that connection.
+- Resize Channels: the first reconnection after a resize no longer sends the peer the channel's old announcement messages, which the Core Lightning port could refuse and drop the connection once over (from Kilombino).
+- A \$ in a message (an LND error, for instance) now shows as one, not two.
+
+From 0.21.8-beta.24.6:0, if you are updating from an earlier version:
+
+- Offers: paying an offer from a private node whose only channel is with this node now works. The private node made the invoice but could never send it back, because this node told it to reply through one of its other peers, which the private node can't reach, and the payment timed out. It now asks for the reply over the channel the two nodes share. Only the paying node needs this release (reported by GaltRanch).
 - Resize Channels: the channel list (\`lncli listchannels\`, and apps that read it) now shows the reserves and the in-flight limit in force on the current connection. It showed the stored values, which can be higher than what this node's own payments keep to on the reconnection where a limit rises, or after the peer goes back to an earlier release (from Kilombino).
 
 From 0.21.8-beta.24.5:0, if you are updating from an earlier version:
