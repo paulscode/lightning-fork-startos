@@ -74,12 +74,8 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
       const restMultiOrigin = await restMulti.bindPort(restPort, {
         protocol: 'https',
         preferredExternalPort: preferredRestPort,
-        addSsl: {
-          alpn: null,
-          auth: null,
-          preferredExternalPort: preferredRestPort,
-          addXForwardedHeaders: false,
-        },
+        addSsl: { alpn: null, preferredExternalPort: preferredRestPort },
+        proxy: { addXForwardedHeaders: false },
       })
 
       const lndConnect = sdk.createInterface(effects, {

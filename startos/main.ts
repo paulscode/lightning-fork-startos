@@ -489,9 +489,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
             // the script's last step.
             const res = await subcontainer.exec(
               ['sh', `/scripts/import-${pending.source}.sh`],
-              { env: { ...env, KNOWN_HOSTS: pending.knownHosts } },
-              IMPORT_TIMEOUT_MS,
-              { abort: abort.reason, signal: abort },
+              {
+                env: { ...env, KNOWN_HOSTS: pending.knownHosts },
+                timeout: IMPORT_TIMEOUT_MS,
+                abort,
+              },
             )
             if (res.exitCode !== 0) {
               const stderr = String(res.stderr)
@@ -643,7 +645,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
     if (now - probe.at < BLOCK_PROBE_INTERVAL_MS) return probe.error
     probe.at = now
     const res = await lndSub
-      .exec(['sh', '-c', fetchTipBlock, 'sh', selfGrpcHost], {}, 120_000)
+      .exec(['sh', '-c', fetchTipBlock, 'sh', selfGrpcHost], {
+        timeout: 120_000,
+      })
       .catch(() => null)
     if (!res) return probe.error
     if (String(res.stdout).trim() === 'fetched') {
@@ -807,7 +811,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
             ready: {
               display: i18n('SHA256 Lightning Node'),
               fn: () => ({
-                result: 'waiting' as const,
+                result: 'starting' as const,
+                waiting: true,
                 message: i18n(
                   'Waiting for its node on the SHA256 chain, ${name}: install or start it.',
                   { name: literal(sha256Backends[sha256Backend].title) },
@@ -825,13 +830,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       { imageId: 'sha256-lnd' },
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: 'sha256-node',
           mountpoint: sha256NodeDir,
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: sha256SecretsDir.slice(lndDataDir.length + 1),
           mountpoint: sha256SecretsDir,
           readonly: false,
@@ -844,7 +849,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           readonly: true,
         })
         .mountVolume({
-          volumeId: 'dashboard',
+          volume: sdk.volumes.dashboard,
           subpath: sha256DashboardSubpath,
           mountpoint: sha256DashboardMnt,
           readonly: false,
@@ -887,8 +892,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                     `--macaroonpath=${sha256AdminMacaroon}`,
                     'state',
                   ],
-                  {},
-                  15_000,
+                  { timeout: 15_000 },
                 )
                 .catch(() => null)
               let state = ''
@@ -1063,9 +1067,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                       '-c',
                       `rm -f '${localRestoreBackupTempPath}'; if [ -s '${channelBackupPath}' ]; then cp '${channelBackupPath}' '${localRestoreBackupTempPath}' && mv -f '${localRestoreBackupTempPath}' '${localRestoreBackupPath}'; elif [ -e '${channelBackupPath}' ]; then echo 'channel.backup is empty' >&2; exit 1; else rm -f '${localRestoreBackupPath}'; fi`,
                     ],
-                    {},
-                    60_000,
-                    { abort: abort.reason, signal: abort },
+                    { timeout: 60_000, abort },
                   )
                   if (res.exitCode !== 0) {
                     throw new Error(
@@ -1201,8 +1203,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   '--data-binary',
                   '@-',
                 ],
-                { input: body },
-                UNLOCK_TIMEOUT_MS,
+                { input: body, timeout: UNLOCK_TIMEOUT_MS },
               )
               const stdout = res.stdout.toString().trim()
               const reply = parseGatewayReply(stdout)
@@ -1324,7 +1325,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           display: i18n('Wallet Unlock'),
           trigger: sdk.trigger.statusTrigger(30_000, {
             starting: 1_000,
-            waiting: 1_000,
             failure: 10_000,
           }),
           fn: bounded(async () => {
@@ -1457,8 +1457,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   `--rpcserver=${selfGrpcHost}`,
                   'getinfo',
                 ],
-                {},
-                30_000,
+                { timeout: 30_000 },
               )
             } catch {
               // The LND subcontainer can be momentarily absent while main is
@@ -1563,10 +1562,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               exec: {
                 fn: async (subcontainer, abort) => {
                   const run = (command: string[], timeout: number) =>
-                    subcontainer.exec(command, {}, timeout, {
-                      abort: abort.reason,
-                      signal: abort,
-                    })
+                    subcontainer.exec(command, { timeout, abort })
                   const tail = (out: unknown) =>
                     String(out).trim().split('\n').slice(-2).join(' ')
                   const warning = i18n(
@@ -1765,9 +1761,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                       'wtclient',
                       'towers',
                     ],
-                    undefined,
-                    undefined,
-                    { abort: abort.reason, signal: abort },
+                    { abort },
                   )
                   let known: string[] = []
                   try {
@@ -1794,9 +1788,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                         'remove',
                         pubkey,
                       ],
-                      undefined,
-                      undefined,
-                      { abort: abort.reason, signal: abort },
+                      { abort },
                     )
                     console.log(
                       removed.exitCode === 0
@@ -1817,12 +1809,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                         'add',
                         tower,
                       ],
-                      undefined,
-                      undefined,
-                      {
-                        abort: abort.reason,
-                        signal: abort,
-                      },
+                      { abort },
                     )
 
                     if (
@@ -2010,7 +1997,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           { imageId: 'dashboard' },
           sdk.Mounts.of()
             .mountVolume({
-              volumeId: 'dashboard',
+              volume: sdk.volumes.dashboard,
               subpath: null,
               mountpoint: dashboardDataDir,
               readonly: false,
@@ -2073,7 +2060,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           // and its protos before it listens, seconds on ARM.
           trigger: sdk.trigger.statusTrigger(30_000, {
             starting: 5_000,
-            waiting: 5_000,
             failure: 10_000,
           }),
           // /ping answers without a password and says whether one is set;
@@ -2122,7 +2108,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           display: i18n('Bridge'),
           trigger: sdk.trigger.statusTrigger(60_000, {
             starting: 10_000,
-            waiting: 10_000,
             failure: 60_000,
           }),
           fn: bounded(async () => {
@@ -2137,8 +2122,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   'bridge',
                   'status',
                 ],
-                {},
-                30_000,
+                { timeout: 30_000 },
               )
             } catch {
               return { result: 'starting', message: i18n('LND is starting…') }

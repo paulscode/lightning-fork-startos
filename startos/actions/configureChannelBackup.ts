@@ -419,8 +419,7 @@ async function normalizeKeyPem(
           '-c',
           'umask 077; key=$(mktemp); trap \'rm -f "$key"\' EXIT; cat > "$key"; ssh-keygen -y -f "$key" >/dev/null',
         ],
-        { input: `${normalized}\n` },
-        10_000,
+        { input: `${normalized}\n`, timeout: 10_000 },
       ),
   )
   if (valid.exitCode !== 0)
@@ -1067,6 +1066,7 @@ export const configureChannelBackup = sdk.Action.withInput(
               copyable: true,
               qr: false,
               masked: false,
+              launchable: false,
             })),
           }
         : null,

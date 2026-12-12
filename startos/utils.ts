@@ -204,7 +204,7 @@ export type ChainIdentityStatus = {
 }
 
 export const mainMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: lndDataDir,
   readonly: false,
@@ -296,8 +296,7 @@ export async function scanHostKeys(
     async (sub) => {
       const scan = await sub.exec(
         ['ssh-keyscan', '-T', '10', '-p', port, host],
-        {},
-        40_000,
+        { timeout: 40_000 },
       )
       // Only whole key lines from a scan that finished: a cut-off run leaves
       // partial lines that ssh-keygen and rclone reject, or none at all.

@@ -17,7 +17,7 @@ type Status = Awaited<ReturnType<T.Effects['getStatus']>>
  * later, is not a change, so a node going down restarts nothing; its next
  * start does, once ready.
  */
-export class DependencyStart extends utils.Watchable<Status, number | null> {
+export class DependencyStart extends utils.MappedWatchable<Status, number | null> {
   protected readonly label = 'DependencyStart'
 
   constructor(
@@ -34,13 +34,13 @@ export class DependencyStart extends utils.Watchable<Status, number | null> {
     })
   }
 
-  protected fetch(callback?: () => void) {
+  protected fetchRaw(callback?: () => void) {
     return this.effects.getStatus({ packageId: this.packageId, callback })
   }
 }
 
 /** A package's start and whether its RPC health check passes. */
-class DependencyReady extends utils.Watchable<
+class DependencyReady extends utils.MappedWatchable<
   Status,
   { started: string | null; ready: boolean }
 > {
@@ -60,7 +60,7 @@ class DependencyReady extends utils.Watchable<
     })
   }
 
-  protected fetch(callback?: () => void) {
+  protected fetchRaw(callback?: () => void) {
     return this.effects.getStatus({ packageId: this.packageId, callback })
   }
 }

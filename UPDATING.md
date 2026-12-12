@@ -5,7 +5,7 @@
 The image builds `github.com/paulscode/lightning-fork` at `LIGHTNING_FORK_REF`
 in `Dockerfile`. To move to a new daemon release: set the ref to the new commit
 (a tag is fine; the builder records the resolved commit), set `version` in
-`startos/versions/current.ts`, write release notes, `npm run check`,
+`startos/versions/current.ts`, write release notes, `npx tsc --noEmit`,
 `make x86`, install and verify against a running BLAKE2b node, then a
 universal build.
 

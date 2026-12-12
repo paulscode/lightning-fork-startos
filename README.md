@@ -52,7 +52,7 @@ lives in `dashboard.json` on the `dashboard` volume, read on every attempt, so
 watches that file; **Dashboard Password** shows it masked with a copy button. The dashboard
 reaches LND over the loopback the subcontainers share, and reads the selected
 node's RPC cookie through the same read-only dependency mount LND uses. It
-mounts nothing of LND's own volume: the SDK ignores `readonly` on a package's
+mounts nothing of LND's own volume: SDK 2 ignored `readonly` on a package's
 own volumes, so a `dashboard-credentials` oneshot copies `tls.cert` and
 `admin.macaroon` into the `dashboard` volume at each start instead (after
 `unlock-wallet` in a lifecycle that rotates the macaroon root key), and the
@@ -60,8 +60,8 @@ dashboard's health check reads `/ping`, which reports whether a password is set.
 
 ## Node selection
 
-Two Bitcoin nodes are declared as optional dependencies and exactly one is
-returned as required from `startos/dependencies.ts`, chosen by the **Select
+Two Bitcoin nodes are declared as optional dependencies in
+`startos/dependencies.ts` and exactly one is enabled, chosen by the **Select
 Node** action and recorded in `store.json`:
 
 | Choice | Package id | Endpoints imported from |
@@ -323,10 +323,13 @@ there. Each code's root key id and label are kept in `store.json`
 ## Building
 
 ```
-npm install
-npm run check
+npm ci
+npx tsc --noEmit
 make x86            # or make, for both architectures
 ```
+
+The SDK supplies TypeScript, Prettier and ncc, and `make` formats `startos/`
+before it bundles.
 
 `make install` side-loads onto the host in `.startos/config.yaml`. The
 workspace's `release.sh` stages universal builds for the registry.

@@ -69,6 +69,7 @@ export const setDashboardPassword = sdk.Action.withInput(
         copyable: true,
         qr: false,
         masked: true,
+        launchable: false,
       },
     }
   },

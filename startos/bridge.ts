@@ -46,8 +46,7 @@ export async function lncli(
           args.some((a) => a.startsWith('--rpcserver='))
             ? ['lncli', ...args]
             : ['lncli', `--rpcserver=${selfGrpcHost}`, ...args],
-          {},
-          60_000,
+          { timeout: 60_000 },
         )
         if (res.exitCode !== 0) throw new Error(lncliError(res))
         out.push(String(res.stdout))

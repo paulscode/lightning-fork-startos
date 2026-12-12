@@ -56,6 +56,7 @@ export const towerInfo = sdk.Action.withoutInput(
           copyable: true,
           qr: true,
           masked: true,
+          launchable: false,
         },
       }
     } else {
@@ -69,6 +70,7 @@ export const towerInfo = sdk.Action.withoutInput(
           copyable: true,
           qr: false,
           masked: false,
+          launchable: false,
         },
       }
     }

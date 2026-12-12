@@ -55,9 +55,8 @@ const companionHealthChecks = ['node', 'chain'] as const
 /**
  * The Bitcoin nodes this package can run against.
  *
- * Both are declared as optional dependencies in the manifest and exactly one
- * is returned as required from `dependencies.ts`, chosen by the user through
- * the Select Node action. Either can be on the wrong chain (the official
+ * Both are declared as optional dependencies in `dependencies.ts`, and
+ * exactly one is enabled, chosen by the user through the Select Node action. Either can be on the wrong chain (the official
  * package in its Core flavor, or in its Knots flavor below 29.4.1), which is
  * why the daemon itself checks the chain at start and the `chain-identity`
  * health check shows the outcome.

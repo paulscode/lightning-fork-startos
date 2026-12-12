@@ -52,7 +52,7 @@ export function changeSignal(subscribe: Subscribe[]) {
 export type ChangeSignal = ReturnType<typeof changeSignal>
 
 /**
- * `statusTrigger(ms, { starting: fastMs, waiting: fastMs })`, cut short by
+ * `statusTrigger(ms, { starting: fastMs })`, cut short by
  * any change `signal` reports: a check that reads a settings or state file
  * shows the change at once instead of up to `ms` later.
  */
@@ -68,7 +68,8 @@ export function changeTrigger(
         const { lastResult } = getInput()
         await signal.wait(
           seen,
-          !lastResult || lastResult === 'starting' || lastResult === 'waiting'
+          // A check that is waiting reports `starting` with `waiting: true`.
+          !lastResult || lastResult === 'starting'
             ? fastMs
             : ms,
         )

@@ -92,6 +92,7 @@ export const prepareColdStorage = sdk.Action.withoutInput(
             copyable: true,
             qr: false,
             masked: true,
+            launchable: false,
           },
           ...(seed
             ? [
@@ -105,6 +106,7 @@ export const prepareColdStorage = sdk.Action.withoutInput(
                   copyable: true,
                   qr: false,
                   masked: true,
+                  launchable: false,
                 },
               ]
             : []),
@@ -303,7 +305,7 @@ async function turnOff(effects: T.Effects, password: string) {
       (sub) =>
         requestUnlock(
           (command, body) =>
-            sub.exec(command, { input: body }, UNLOCK_TIMEOUT_MS),
+            sub.exec(command, { input: body, timeout: UNLOCK_TIMEOUT_MS }),
           password,
           flags?.restore ? 2_500 : null,
         ),
