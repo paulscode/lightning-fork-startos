@@ -40,7 +40,7 @@ const iniBoolean = z
 
 // This shape is loose, so a key deleted from it stays in the file, live and
 // unreachable — retire one with z.undefined().catch(undefined).
-export const shape = z.object({
+export const shape = z.looseObject({
   // ──── Enforced (StartOS) ────
   // Upstream defaults this to 3; pinned off here since an early commit with no
   // rationale. Two things to know before changing it. The check issues
@@ -701,9 +701,10 @@ const graphCacheMinutes = (v: string) =>
 
 export function fileToForm(conf: LndConf): PartialFormType {
   return {
-    // General
-    alias: conf.alias,
-    color: conf.color?.replace('#', ''),
+    // General. An empty alias= or color= reads as unset: SDK 5's text
+    // fields reject '', which would hold up the form.
+    alias: conf.alias || null,
+    color: conf.color?.replace('#', '') || null,
     'accept-keysend': conf['accept-keysend'],
     'accept-amp': conf['accept-amp'],
     debuglevel: conf.debuglevel,

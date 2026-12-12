@@ -1,3 +1,4 @@
+import { utils } from '@start9labs/start-sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import { lndConfFile } from '../fileModels/lnd.conf'
 import { sdk } from '../sdk'
@@ -9,18 +10,28 @@ export const watchTorSocks = sdk.setupOnInit(async (effects) => {
   // `.const` watch. Written unconditionally: LND only dials the proxy when
   // `tor.active` is set, and a dead address is just connection-refused, so
   // passing it is always safe.
-  const torSocks = await sdk.host
-    .getBridgeAddress(effects, {
-      packageId: 'tor',
-      hostId: socksHostId,
-      internalPort: socksPort,
-      fallbackPort: socksPort,
-    })
-    .const()
+  //
+  // As the bridge IP, as SDK 2's bridge address was, never the
+  // `startos.internal` name SDK 5's carries (as lnd-startos does). LND and the
+  // SHA256 node would resolve the name, but main hands the same value to the
+  // dashboard as ONION_PROXY_IP. Only the port is watched, so the name alone
+  // restarts nothing.
+  const torSocksPort = await utils.Watchable.combine(
+    effects,
+    [
+      sdk.host.getBridgeAddress(effects, {
+        packageId: 'tor',
+        hostId: socksHostId,
+        internalPort: socksPort,
+        fallbackPort: socksPort,
+      }),
+    ],
+    ([address]) => new URL(`socks5://${address}`).port,
+  ).const()
 
   await lndConfFile.merge(
     effects,
-    { 'tor.socks': torSocks },
+    { 'tor.socks': `${await sdk.getOsIp(effects)}:${torSocksPort}` },
     { allowWriteAfterConst: true },
   )
 })

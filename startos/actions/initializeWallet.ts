@@ -240,8 +240,8 @@ async function initFresh(
             ),
             cipher_seed_mnemonic: cipherSeed,
           }),
+          timeout: UNLOCK_TIMEOUT_MS,
         },
-        UNLOCK_TIMEOUT_MS,
       )
 
       // A failed call may still have written the wallet: a reply lost after
@@ -309,6 +309,7 @@ async function initFresh(
       copyable: true,
       qr: false,
       masked: true,
+      launchable: false,
     },
   }
 }
@@ -375,8 +376,8 @@ async function scheduleImport(
         ],
         {
           env: { SSHPASS: source.password, KNOWN_HOSTS: scanned.knownHosts },
+          timeout: 30_000,
         },
-        30_000,
       ),
   )
 

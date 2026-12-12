@@ -76,6 +76,7 @@ const single = (name: string, value: string, description?: string) => ({
   copyable: false,
   qr: false,
   masked: false,
+  launchable: false,
 })
 
 // How the bridge last read the market (Status market_route).
@@ -380,6 +381,7 @@ export const bridgeAddParticipant = sdk.Action.withInput(
         copyable: true,
         qr: true,
         masked: true,
+        launchable: false,
       },
     }
   },

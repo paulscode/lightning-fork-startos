@@ -81,6 +81,9 @@ export async function writeCerts(effects: T.Effects): Promise<void> {
     )
     .const()
 
+  // Not startos.internal, SDK 5's bridge name, as Start9's LND package leaves
+  // it out too: adding a name reissues the certificate, which breaks every
+  // gRPC client that pinned it (lndconnect), and no dependent dials LND by it.
   const hostnames = [
     await sdk.getContainerIp(effects).const(),
     '127.0.0.1',

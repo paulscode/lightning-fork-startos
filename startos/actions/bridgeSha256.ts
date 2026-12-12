@@ -52,6 +52,7 @@ const single = (
   copyable: !!opts.copyable,
   qr: !!opts.qr,
   masked: !!opts.masked,
+  launchable: false,
 })
 
 export const bridgeSha256Fund = sdk.Action.withoutInput(
@@ -332,8 +333,7 @@ async function fetchGoroutines(effects: T.Effects): Promise<string> {
       async (sub) => {
         const res = await sub.exec(
           ['wget', '-q', '-T', '20', '-O', '-', goroutineUrl],
-          {},
-          30_000,
+          { timeout: 30_000 },
         )
         if (res.exitCode !== 0)
           throw new Error(

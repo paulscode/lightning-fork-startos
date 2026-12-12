@@ -32,6 +32,7 @@ import {
 import { channelBackupJson } from './fileModels/channel-backup.json'
 import {
   backupAgentScript,
+  bridgeIpAddress,
   bitcoindMnt,
   chainIdentityHostPath,
   ChainIdentityStatus,
@@ -157,7 +158,7 @@ function graphSyncMessage(info: GetInfo, pendingSince: number | null) {
 }
 
 // What `backup-agent.sh --pull` prints.
-const pullSummary = z.object({
+const pullSummary = z.looseObject({
   retrieved: z.array(z.enum(['gdrive', 'dropbox', 'nextcloud', 'sftp'])),
   unreachable: z.array(backupFailureShape),
 })
@@ -284,9 +285,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const bitcoindSettings = await getBackendBundle(effects, backend)
   // The same node, for the dashboard's sync display: host and port apart,
   // since the dashboard takes them as two variables. Split at the last
-  // colon, and unbracketed, for a bridge address that is IPv6.
-  const dashboardRpc = (() => {
-    const rpchost = bitcoindSettings['bitcoind.rpchost'] ?? '127.0.0.1:8332'
+  // colon, and unbracketed, for a bridge address that is IPv6. The host as
+  // the bridge IP, which is what the dashboard was always given (see
+  // bridgeIpAddress).
+  const dashboardRpc = await (async () => {
+    const bridged = bitcoindSettings['bitcoind.rpchost']
+    const rpchost = bridged
+      ? await bridgeIpAddress(effects, bridged)
+      : '127.0.0.1:8332'
     const colon = rpchost.lastIndexOf(':')
     const host = colon === -1 ? rpchost : rpchost.slice(0, colon)
     const port = colon === -1 ? '8332' : rpchost.slice(colon + 1)
@@ -489,9 +495,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
             // the script's last step.
             const res = await subcontainer.exec(
               ['sh', `/scripts/import-${pending.source}.sh`],
-              { env: { ...env, KNOWN_HOSTS: pending.knownHosts } },
-              IMPORT_TIMEOUT_MS,
-              { abort: abort.reason, signal: abort },
+              {
+                env: { ...env, KNOWN_HOSTS: pending.knownHosts },
+                timeout: IMPORT_TIMEOUT_MS,
+                abort,
+              },
             )
             if (res.exitCode !== 0) {
               const stderr = String(res.stderr)
@@ -632,7 +640,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // every five minutes after, have it fetch the tip block. Returns the last
   // fetch's error, or null while none has failed. Two failures in a row send
   // one notification per episode; the episode ends when LND catches up.
-  const blockFetchError = async () => {
+  const blockFetchError = async (signal?: AbortSignal) => {
     const now = Date.now()
     const probe = (blockProbe ??= {
       at: now,
@@ -641,10 +649,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
       notified: false,
     })
     if (now - probe.at < BLOCK_PROBE_INTERVAL_MS) return probe.error
-    probe.at = now
     const res = await lndSub
-      .exec(['sh', '-c', fetchTipBlock, 'sh', selfGrpcHost], {}, 120_000)
+      .exec(['sh', '-c', fetchTipBlock, 'sh', selfGrpcHost], {
+        timeout: 120_000,
+        abort: signal,
+      })
       .catch(() => null)
+    // A probe cut short by a stop counts as neither a failure nor a probe,
+    // as in lnd-startos.
+    signal?.throwIfAborted()
+    probe.at = now
     if (!res) return probe.error
     if (String(res.stdout).trim() === 'fetched') {
       probe.error = null
@@ -807,7 +821,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
             ready: {
               display: i18n('SHA256 Lightning Node'),
               fn: () => ({
-                result: 'waiting' as const,
+                result: 'starting' as const,
+                waiting: true,
                 message: i18n(
                   'Waiting for its node on the SHA256 chain, ${name}: install or start it.',
                   { name: literal(sha256Backends[sha256Backend].title) },
@@ -825,13 +840,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       { imageId: 'sha256-lnd' },
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: 'sha256-node',
           mountpoint: sha256NodeDir,
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: sha256SecretsDir.slice(lndDataDir.length + 1),
           mountpoint: sha256SecretsDir,
           readonly: false,
@@ -844,7 +859,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           readonly: true,
         })
         .mountVolume({
-          volumeId: 'dashboard',
+          volume: sdk.volumes.dashboard,
           subpath: sha256DashboardSubpath,
           mountpoint: sha256DashboardMnt,
           readonly: false,
@@ -877,7 +892,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             // Its wallet's state, which it answers without a macaroon: a port
             // that listens says only that lnd is up, which it is long before it
             // has a wallet.
-            fn: bounded(async () => {
+            fn: bounded(async (signal) => {
               const res = await sub
                 .exec(
                   [
@@ -887,8 +902,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                     `--macaroonpath=${sha256AdminMacaroon}`,
                     'state',
                   ],
-                  {},
-                  15_000,
+                  { timeout: 15_000, abort: signal },
                 )
                 .catch(() => null)
               let state = ''
@@ -1063,9 +1077,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                       '-c',
                       `rm -f '${localRestoreBackupTempPath}'; if [ -s '${channelBackupPath}' ]; then cp '${channelBackupPath}' '${localRestoreBackupTempPath}' && mv -f '${localRestoreBackupTempPath}' '${localRestoreBackupPath}'; elif [ -e '${channelBackupPath}' ]; then echo 'channel.backup is empty' >&2; exit 1; else rm -f '${localRestoreBackupPath}'; fi`,
                     ],
-                    {},
-                    60_000,
-                    { abort: abort.reason, signal: abort },
+                    { timeout: 60_000, abort },
                   )
                   if (res.exitCode !== 0) {
                     throw new Error(
@@ -1201,8 +1213,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   '--data-binary',
                   '@-',
                 ],
-                { input: body },
-                UNLOCK_TIMEOUT_MS,
+                { input: body, timeout: UNLOCK_TIMEOUT_MS },
               )
               const stdout = res.stdout.toString().trim()
               const reply = parseGatewayReply(stdout)
@@ -1324,7 +1335,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           display: i18n('Wallet Unlock'),
           trigger: sdk.trigger.statusTrigger(30_000, {
             starting: 1_000,
-            waiting: 1_000,
             failure: 10_000,
           }),
           fn: bounded(async () => {
@@ -1445,7 +1455,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       .addHealthCheck('sync-progress', {
         ready: {
           display: i18n('Network and Graph Sync Progress'),
-          fn: bounded(async () => {
+          fn: bounded(async (signal) => {
             let res
             try {
               // The SDK's own timeout orphans lncli (see fetchTipBlock).
@@ -1457,10 +1467,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   `--rpcserver=${selfGrpcHost}`,
                   'getinfo',
                 ],
-                {},
-                30_000,
+                { timeout: 30_000, abort: signal },
               )
             } catch {
+              signal?.throwIfAborted()
               // The LND subcontainer can be momentarily absent while main is
               // re-running (e.g. Bitcoin's .cookie rotates on its restart,
               // which tears down lnd-sub to rebuild it). With no PID 1 in the
@@ -1487,7 +1497,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               if (info.synced_to_chain) {
                 blockProbe = null
               } else {
-                const error = await blockFetchError()
+                const error = await blockFetchError(signal)
                 if (error !== null) {
                   return {
                     message: i18n(
@@ -1563,10 +1573,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               exec: {
                 fn: async (subcontainer, abort) => {
                   const run = (command: string[], timeout: number) =>
-                    subcontainer.exec(command, {}, timeout, {
-                      abort: abort.reason,
-                      signal: abort,
-                    })
+                    subcontainer.exec(command, { timeout, abort })
                   const tail = (out: unknown) =>
                     String(out).trim().split('\n').slice(-2).join(' ')
                   const warning = i18n(
@@ -1765,9 +1772,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                       'wtclient',
                       'towers',
                     ],
-                    undefined,
-                    undefined,
-                    { abort: abort.reason, signal: abort },
+                    { abort },
                   )
                   let known: string[] = []
                   try {
@@ -1794,9 +1799,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                         'remove',
                         pubkey,
                       ],
-                      undefined,
-                      undefined,
-                      { abort: abort.reason, signal: abort },
+                      { abort },
                     )
                     console.log(
                       removed.exitCode === 0
@@ -1817,12 +1820,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                         'add',
                         tower,
                       ],
-                      undefined,
-                      undefined,
-                      {
-                        abort: abort.reason,
-                        signal: abort,
-                      },
+                      { abort },
                     )
 
                     if (
@@ -2010,7 +2008,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           { imageId: 'dashboard' },
           sdk.Mounts.of()
             .mountVolume({
-              volumeId: 'dashboard',
+              volume: sdk.volumes.dashboard,
               subpath: null,
               mountpoint: dashboardDataDir,
               readonly: false,
@@ -2073,7 +2071,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           // and its protos before it listens, seconds on ARM.
           trigger: sdk.trigger.statusTrigger(30_000, {
             starting: 5_000,
-            waiting: 5_000,
             failure: 10_000,
           }),
           // /ping answers without a password and says whether one is set;
@@ -2122,10 +2119,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
           display: i18n('Bridge'),
           trigger: sdk.trigger.statusTrigger(60_000, {
             starting: 10_000,
-            waiting: 10_000,
             failure: 60_000,
           }),
-          fn: bounded(async () => {
+          fn: bounded(async (signal) => {
             let res
             try {
               res = await lndSub.exec(
@@ -2137,10 +2133,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   'bridge',
                   'status',
                 ],
-                {},
-                30_000,
+                { timeout: 30_000, abort: signal },
               )
             } catch {
+              signal?.throwIfAborted()
               return { result: 'starting', message: i18n('LND is starting…') }
             }
             if (res.exitCode !== 0 || typeof res.stdout !== 'string') {

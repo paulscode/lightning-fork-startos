@@ -6,10 +6,12 @@ follows the Bitcoin BLAKE2b chain, packaged for StartOS 0.4. Derived from
 wallet setup, channel backups, cold storage mode, Tor and the watchtower are
 that package's code, unchanged. What differs is below.
 
-**Requires StartOS 0.4.0.2 or newer** from 0.21.4-beta.19:0 on. A server older than 0.4.0.2 is
-not offered those releases: installing one reports
+**Requires StartOS 0.4.3 or newer** from the first release built with start-sdk 5
+(the release after 0.21.8-beta.24.6:0), and StartOS 0.4.0.2 or newer from
+0.21.4-beta.19:0 to 0.21.8-beta.24.6:0. A server older than a release needs is
+not offered it: installing one reports
 `not found on https://start9.paulscode.com/rpc/v0`.
-Such a server can still install 0.21.4-beta.18:0. Update StartOS first.
+A server older than 0.4.0.2 can still install 0.21.4-beta.18:0. Update StartOS first.
 
 On StartOS 0.4.1 and newer, an install from this registry with `start-cli` can fail with
 `Signer(s) not accepted`. Add `--trust`, which accepts the package's signer for that
@@ -52,7 +54,7 @@ lives in `dashboard.json` on the `dashboard` volume, read on every attempt, so
 watches that file; **Dashboard Password** shows it masked with a copy button. The dashboard
 reaches LND over the loopback the subcontainers share, and reads the selected
 node's RPC cookie through the same read-only dependency mount LND uses. It
-mounts nothing of LND's own volume: the SDK ignores `readonly` on a package's
+mounts nothing of LND's own volume: SDK 2 ignored `readonly` on a package's
 own volumes, so a `dashboard-credentials` oneshot copies `tls.cert` and
 `admin.macaroon` into the `dashboard` volume at each start instead (after
 `unlock-wallet` in a lifecycle that rotates the macaroon root key), and the
@@ -60,8 +62,8 @@ dashboard's health check reads `/ping`, which reports whether a password is set.
 
 ## Node selection
 
-Two Bitcoin nodes are declared as optional dependencies and exactly one is
-returned as required from `startos/dependencies.ts`, chosen by the **Select
+Two Bitcoin nodes are declared as optional dependencies in
+`startos/dependencies.ts` and exactly one is enabled, chosen by the **Select
 Node** action and recorded in `store.json`:
 
 | Choice | Package id | Endpoints imported from |
@@ -144,7 +146,7 @@ and `[::]` listeners (lnd opens each as tcp4 or tcp6), and REST on `0.0.0.0`,
 which StartOS reaches over IPv4, so StartOS 0.4.2's inbound IPv6 reaches them
 (from lnd-startos #240); the bridge's SHA256 node's peer port follows the same
 rule. Without IPv6 they stay on `0.0.0.0`, as gRPC's `[::]` entry (a tcp6
-listener) can't open there and the package supports StartOS 0.4.0.2. (Peer and
+listener) can't open there, and a server can have IPv6 turned off. (Peer and
 watchtower are plain `tcp`, which Go opens dual-stack on any wildcard address
 where IPv6 exists, so for them the setting only documents what happens); the dashboard listens on 3006, exported
 as the `dashboard` UI interface behind StartOS's own TLS. Preferred external ports are 9737,
@@ -204,11 +206,12 @@ to the other package.
   `importPending.knownHosts`), and refuse an import scheduled without one.
 - The version graph below `current`: every earlier revision upgrades
   through `current`'s own migration, which is idempotent (it completes a
-  saved Nextcloud address, and leaves a complete one alone). Two exceptions
-  come from start-sdk 2.0.9's version ordering (see `UPDATING.md`): the test
-  build `0.21.8-beta.24:1` reaches it through an `other` entry, and
-  `0.21.8-beta.24:0` compares equal to `current` and runs no migration; it
-  ran the same one when it was installed.
+  saved Nextcloud address, and leaves a complete one alone). Under start-sdk
+  2.0.9's version ordering (see `UPDATING.md`) there were two exceptions: the
+  test build `0.21.8-beta.24:1` reached it through an `other` entry, and
+  `0.21.8-beta.24:0` compared equal to `current` and ran no migration. start-sdk
+  5 orders both below `current`, so both now take `up`; the `other` entry
+  stays, unused.
 
 ## Channel backups
 
@@ -323,10 +326,13 @@ there. Each code's root key id and label are kept in `store.json`
 ## Building
 
 ```
-npm install
-npm run check
+npm ci
+npx tsc --noEmit
 make x86            # or make, for both architectures
 ```
+
+The SDK supplies TypeScript, Prettier and ncc, and `make` formats `startos/`
+before it bundles.
 
 `make install` side-loads onto the host in `.startos/config.yaml`. The
 workspace's `release.sh` stages universal builds for the registry.
@@ -349,11 +355,14 @@ workspace's `release.sh` stages universal builds for the registry.
   Lightning Fork's own node, and always for the bridge's SHA256 node, pruned
   or not (see `AGENTS.md`); that node logs *Config 'routing.assumechanvalid'
   is deprecated, please remove it* at each start, which is expected.
-- **A check that never finishes cannot block a stop.** start-sdk awaits each
-  health check's run with no limit, and a stop waits for every check before
-  the daemon it requires, so one call that never returned would hold up Stop,
-  updates and restarts (as in Bitcoin Knots (BLAKE2b) Companion before
-  29.5.0:1). Every readiness check here goes through `startos/boundedCheck.ts`:
+- **A check that never finishes cannot block a stop or freeze its check.**
+  start-sdk awaits each health check's run with no limit before the next.
+  Under start-sdk 2 a stop also waited for every check before the daemon it
+  requires, so one call that never returned would hold up Stop, updates and
+  restarts (as in Bitcoin Knots (BLAKE2b) Companion before 29.5.0:1); start-sdk
+  5 stops without waiting and aborts the signal it hands each run, which the
+  checks pass to the commands they run, so a stop kills them. Every readiness
+  check here goes through `startos/boundedCheck.ts`:
   a run still pending after 3 minutes is left behind, the check repeats its
   last result twice and then reads *This check has not finished after 3
   minutes* (`starting`, never `failure`), and no second run starts while one

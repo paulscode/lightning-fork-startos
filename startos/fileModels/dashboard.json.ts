@@ -5,7 +5,7 @@ import { sdk } from '../sdk'
 // (DASHBOARD_PASSWORD_FILE), so Dashboard Password takes effect at once and
 // main never has to watch it. Seeded at install, and at the first start after
 // an update from a version without a dashboard.
-export const dashboardShape = z.object({
+export const dashboardShape = z.looseObject({
   password: z.string().nullable().catch(null),
 })
 

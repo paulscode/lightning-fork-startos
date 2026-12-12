@@ -27,7 +27,7 @@ export const customExternalHostConfig = sdk.Action.withInput(
   // optionally pre-fill the input form
   async ({ effects }) => ({
     'custom-external-host':
-      (await storeJson.read().const(effects))?.customExternalHosts[0] ?? null,
+      (await storeJson.read().const(effects))?.customExternalHosts[0] || null,
   }),
 
   // the execution function — source of truth is the store; watchHosts merges it

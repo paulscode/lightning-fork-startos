@@ -76,6 +76,7 @@ export const watchtowers = sdk.Action.withoutInput(
           copyable: true,
           qr: false,
           masked: false,
+          launchable: false,
         },
       }
     }
@@ -112,6 +113,7 @@ export const watchtowers = sdk.Action.withoutInput(
             copyable: true,
             qr: false,
             masked: false,
+            launchable: false,
           }
         }),
       },

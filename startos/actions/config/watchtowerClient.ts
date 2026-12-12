@@ -28,8 +28,10 @@ export const wtClientConfig = sdk.Action.withInput(
 
   // optionally pre-fill the input form
   async ({ effects }) => {
-    const wtClients =
+    // Without empty entries, which SDK 5's text lists reject.
+    const wtClients = (
       (await storeJson.read().const(effects))?.watchtowerClients || []
+    ).filter((tower) => tower)
     if (wtClients.length === 0) {
       return { 'wt-client': { selection: 'disabled' as const, value: {} } }
     }

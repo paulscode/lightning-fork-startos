@@ -1,14 +1,5 @@
 import { setupManifest } from '@start9labs/start-sdk'
-import {
-  depBitcoindDescription,
-  depCompanionDescription,
-  depSha256Description,
-  depMempoolDescription,
-  depMempoolPrunedDescription,
-  depTorDescription,
-  long,
-  short,
-} from './i18n'
+import { long, short } from './i18n'
 
 export const manifest = setupManifest({
   id: 'lightning-fork',
@@ -19,14 +10,18 @@ export const manifest = setupManifest({
   marketingUrl: 'https://github.com/paulscode/lightning-fork',
   donationUrl: null,
   description: { short, long },
-  // StartOS 0.4.0.2, not the SDK's default, so the registry hides releases from
-  // older servers. Every release from 2026-10-11 on targets 0.4.0.2.
-  osVersion: '0.4.0.2',
+  // No osVersion: start-sdk 5 stamps 0.4.3, the oldest StartOS a package
+  // built with it runs on. An explicit value is kept as written, so the
+  // 0.4.0.2 that releases from 2026-10-11 to the move to SDK 5 set would
+  // offer this one to servers it cannot run on.
   // `dashboard` holds the dashboard's own small state (password, settings)
   // and copies of the two LND files it needs (tls.cert, admin.macaroon), so
-  // the dashboard container mounts nothing of LND's: the SDK does not honour
+  // the dashboard container mounts nothing of LND's: SDK 2 did not honour
   // `readonly` on a package's own volumes.
   volumes: ['main', 'dashboard'],
+  // `emulateMissing: false` on every image: SDK 3 made emulating a missing
+  // architecture the default, where SDK 2 emulated none. These images are
+  // built for aarch64 and x86_64 only, and are not offered anywhere else.
   images: {
     dashboard: {
       // The Umbrel Lightning app's web UI, forked for this chain and run in
@@ -43,6 +38,7 @@ export const manifest = setupManifest({
         dockerTag: 'paulscode/umbrel-lightning-fork:1.3.2-blake2b.24.4',
       },
       arch: ['aarch64', 'x86_64'],
+      emulateMissing: false,
     },
     // The bridge's own SHA256 Lightning node: the official lnd image,
     // unmodified, pinned by tag (see the dashboard image above for why not
@@ -55,6 +51,7 @@ export const manifest = setupManifest({
         dockerTag: 'lightninglabs/lnd:v0.21.8-beta',
       },
       arch: ['aarch64', 'x86_64'],
+      emulateMissing: false,
     },
     lnd: {
       // Built from ./Dockerfile: Lightning Fork from a pinned commit of
@@ -65,63 +62,7 @@ export const manifest = setupManifest({
         dockerBuild: {},
       },
       arch: ['aarch64', 'x86_64'],
-    },
-  },
-  // Both nodes are optional here and exactly one is returned as required from
-  // dependencies.ts, chosen by the user. Declaring the official package
-  // mandatory would demand it of someone running the companion.
-  dependencies: {
-    bitcoind: {
-      description: depBitcoindDescription,
-      optional: true,
-      metadata: {
-        title: 'Bitcoin Knots',
-        icon: 'https://raw.githubusercontent.com/Start9Labs/bitcoin-core-startos/feec0b1dae42961a257948fe39b40caf8672fce1/dep-icon.svg',
-      },
-    },
-    // The SHA256 chain, for the Lightning node the bridge runs there (see
-    // sha256Node.ts). Only ever required while that node runs.
-    'knots-prerdts': {
-      description: depSha256Description,
-      optional: true,
-      metadata: {
-        title: 'Bitcoin Knots (SHA256) Companion',
-        icon: 'https://raw.githubusercontent.com/paulscode/knots-prerdts-startos/main/icon.png',
-      },
-    },
-    'knots-blake2b': {
-      description: depCompanionDescription,
-      optional: true,
-      metadata: {
-        title: 'Bitcoin Knots (BLAKE2b) Companion',
-        icon: 'https://raw.githubusercontent.com/paulscode/knots-blake2b-startos/main/dep-icon.png',
-      },
-    },
-    // Either Mempool app, when installed, feeds the dashboard's fee rates
-    // and transaction links; neither is ever required.
-    mempool: {
-      description: depMempoolDescription,
-      optional: true,
-      metadata: {
-        title: 'Mempool',
-        icon: 'https://raw.githubusercontent.com/Start9Labs/mempool-startos/master/icon.svg',
-      },
-    },
-    'mempool-pruned': {
-      description: depMempoolPrunedDescription,
-      optional: true,
-      metadata: {
-        title: 'Mempool Pruned',
-        icon: 'https://raw.githubusercontent.com/paulscode/mempool-pruned-startos/master/icon.png',
-      },
-    },
-    tor: {
-      description: depTorDescription,
-      optional: true,
-      metadata: {
-        title: 'Tor',
-        icon: 'https://raw.githubusercontent.com/Start9Labs/tor-startos/65faea17febc739d910e8c26ff4e61f6333487a8/icon.svg',
-      },
+      emulateMissing: false,
     },
   },
 })

@@ -74,12 +74,8 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
       const restMultiOrigin = await restMulti.bindPort(restPort, {
         protocol: 'https',
         preferredExternalPort: preferredRestPort,
-        addSsl: {
-          alpn: null,
-          auth: null,
-          preferredExternalPort: preferredRestPort,
-          addXForwardedHeaders: false,
-        },
+        addSsl: { alpn: null, preferredExternalPort: preferredRestPort },
+        proxy: { addXForwardedHeaders: false },
       })
 
       const lndConnect = sdk.createInterface(effects, {
@@ -118,6 +114,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
       // client, and gRPC-go rejects that ("missing selected ALPN property").
       const gRPCMultiOrigin = await gRPCMulti.bindPort(gRPCPort, {
         protocol: null,
+        transport: 'tcp',
         addSsl: null,
         preferredExternalPort: preferredGRPCPort,
         secure: { ssl: true },
@@ -171,6 +168,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const peerMulti = sdk.MultiHost.of(effects, peerHostId)
   const peerMultiOrigin = await peerMulti.bindPort(peerPort, {
     protocol: null,
+    transport: 'tcp',
     addSsl: null,
     preferredExternalPort: preferredPeerPort,
     secure: { ssl: false },
@@ -192,6 +190,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const watchtowerMulti = sdk.MultiHost.of(effects, watchtowerHostId)
   const watchtowerMultiOrigin = await watchtowerMulti.bindPort(watchtowerPort, {
     protocol: null,
+    transport: 'tcp',
     addSsl: null,
     preferredExternalPort: preferredWatchtowerPort,
     secure: { ssl: false },
@@ -216,6 +215,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
     const sha256Multi = sdk.MultiHost.of(effects, sha256PeerHostId)
     const sha256Origin = await sha256Multi.bindPort(sha256P2pPort, {
       protocol: null,
+      transport: 'tcp',
       addSsl: null,
       preferredExternalPort: sha256P2pPort,
       secure: { ssl: false },

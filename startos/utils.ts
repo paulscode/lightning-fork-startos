@@ -11,9 +11,12 @@ export const bitcoindMnt = '/mnt/bitcoin'
 export const mainVolumeHost = '/media/startos/volumes/main'
 export const dashboardVolumeHost = '/media/startos/volumes/dashboard'
 
-// For untrusted text passed as an i18n parameter: the SDK substitutes with
-// String.replace, which reads `$&`, `$'` and `` $` `` in the value as patterns.
-export const literal = (text: string) => text.replace(/\$/g, '$$$$')
+// For untrusted text passed as an i18n parameter. start-sdk 2 substituted
+// with String.replace, which reads `$&`, `$'` and `` $` `` in the value as
+// patterns, so this doubled every `$`. From 3.0.3 the SDK inserts a value
+// verbatim, and doubling would show `$$`; it is kept, as the identity, to mark
+// where text from outside the package reaches a message.
+export const literal = (text: string) => text
 // The watchtower *server* database (client sessions + their state-update
 // backups), distinct from the wtclient db under data/graph. Deleted whenever
 // the server is disabled — by the action and, as a backstop, by the migration.
@@ -39,6 +42,22 @@ export const selfGrpcHost = `127.0.0.1:${gRPCPort}`
  * GODEBUG, so nothing of theirs is overridden.
  */
 export const lndEnv = { GODEBUG: 'multipathtcp=0' }
+
+/**
+ * A bridge address with the OS's bridge IP in place of its host. SDK 5's
+ * `getBridgeAddress` names the host `startos.internal`, where SDK 2 gave that
+ * IP. LND and the SHA256 node resolve the name for their RPC and ZMQ
+ * connections (as lnd-startos leaves them), but the dashboard was only ever
+ * given an IP, and what it does with a name is not this package's to know.
+ * It gets this, with the port from the address (as bitcoin-core-startos
+ * does).
+ */
+export async function bridgeIpAddress(
+  effects: T.Effects,
+  address: string,
+): Promise<string> {
+  return `${await sdk.getOsIp(effects)}:${new URL(`tcp://${address}`).port}`
+}
 
 /**
  * Connection settings for lnd.conf for the selected Bitcoin node. Each
@@ -145,7 +164,7 @@ export const mempoolAppsEnv = async (
       api = null
     }
     if (!api) continue
-    env[`${prefix}_API`] = `http://${api}`
+    env[`${prefix}_API`] = `http://${await bridgeIpAddress(effects, api)}`
     // The installed package's own title. The id "mempool" is both Start9's
     // Mempool and the Mempool Guide build, so the dashboard cannot name it
     // from the id alone; without a title it names both.
@@ -162,19 +181,15 @@ export const mempoolAppsEnv = async (
       // it as a URL: the LAN name for a browser on the LAN, the onion
       // address for a page opened over Tor.
       const addresses = await sdk.host
-        .get(
-          effects,
-          { hostId: mempoolUiHostId, packageId: id },
-          (host) => {
-            const info =
-              host?.bindings?.[mempoolUiPort]?.interfaces?.webui?.addressInfo
-            const urls = (info?.format() ?? []) as string[]
-            return {
-              lan: urls.filter((u) => /\.local(:\d+)?\/?$/.test(u)),
-              onion: urls.filter((u) => /\.onion(:\d+)?\/?$/.test(u)),
-            }
-          },
-        )
+        .get(effects, { hostId: mempoolUiHostId, packageId: id }, (host) => {
+          const info =
+            host?.bindings?.[mempoolUiPort]?.interfaces?.webui?.addressInfo
+          const urls = (info?.format() ?? []) as string[]
+          return {
+            lan: urls.filter((u) => /\.local(:\d+)?\/?$/.test(u)),
+            onion: urls.filter((u) => /\.onion(:\d+)?\/?$/.test(u)),
+          }
+        })
         .once()
       if (addresses?.lan[0]) env[`${prefix}_UI_URL`] = addresses.lan[0]
       if (addresses?.onion[0]) {
@@ -204,7 +219,7 @@ export type ChainIdentityStatus = {
 }
 
 export const mainMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: lndDataDir,
   readonly: false,
@@ -296,8 +311,7 @@ export async function scanHostKeys(
     async (sub) => {
       const scan = await sub.exec(
         ['ssh-keyscan', '-T', '10', '-p', port, host],
-        {},
-        40_000,
+        { timeout: 40_000 },
       )
       // Only whole key lines from a scan that finished: a cut-off run leaves
       // partial lines that ssh-keygen and rclone reject, or none at all.
