@@ -6,10 +6,12 @@ follows the Bitcoin BLAKE2b chain, packaged for StartOS 0.4. Derived from
 wallet setup, channel backups, cold storage mode, Tor and the watchtower are
 that package's code, unchanged. What differs is below.
 
-**Requires StartOS 0.4.0.2 or newer** from 0.21.4-beta.19:0 on. A server older than 0.4.0.2 is
-not offered those releases: installing one reports
+**Requires StartOS 0.4.3 or newer** from the first release built with start-sdk 5
+(the release after 0.21.8-beta.24.6:0), and StartOS 0.4.0.2 or newer from
+0.21.4-beta.19:0 to 0.21.8-beta.24.6:0. A server older than a release needs is
+not offered it: installing one reports
 `not found on https://start9.paulscode.com/rpc/v0`.
-Such a server can still install 0.21.4-beta.18:0. Update StartOS first.
+A server older than 0.4.0.2 can still install 0.21.4-beta.18:0. Update StartOS first.
 
 On StartOS 0.4.1 and newer, an install from this registry with `start-cli` can fail with
 `Signer(s) not accepted`. Add `--trust`, which accepts the package's signer for that
