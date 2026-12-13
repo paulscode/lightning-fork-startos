@@ -3,9 +3,15 @@ import { channelBackupJson } from '../fileModels/channel-backup.json'
 import { nextcloudDavUrl } from '../utils'
 
 export const current = VersionInfo.of({
-  version: '0.21.8-beta.24.9:0',
+  version: '0.21.8-beta.24.9.1:0',
   releaseNotes: {
     en_US: `- Requires StartOS 0.4.3 or newer, as 0.21.8-beta.24.7:0 did. A server on an older StartOS is not offered it; update StartOS first.
+- Routing in the dashboard: see the payments other nodes sent through your channels and the fees your node earned forwarding them, over the last 24 hours, 7 days, 30 days or year. A chart shows the fees (or the number of forwards) per hour, day or month in your browser's time zone, the peers whose channels earned the most are ranked, and each forward is listed with its amount, fee and fee rate. Open Routing from the dashboard's menu, or click either of the two new Summary figures, Forwards and Earned over the last 30 days (asked for by a user).
+- The dashboard's large figures now group digits the way your browser's language does, as its fee amounts already did.
+- Dashboard 1.3.2-blake2b.24.9.1: the Routing view (see above). Lightning Fork itself is unchanged (v0.21.8-beta-blake2b.24.9).
+
+From 0.21.8-beta.24.9:0, if you are updating from an earlier version:
+
 - Coins mined to this wallet: a block's reward paid straight to the node's wallet can't be spent until the network would relay a spend of it, which on this chain can take months, and until then it isn't in your balance. The dashboard now says so: a note above the transaction list gives how much is maturing and when it can be spent, each reward reads Mining reward with its wait, and a send or a channel open that it can't cover says the money is there but still maturing. Max already left these coins out. \`lncli listchaintxns\` shows from which block a reward can be spent (\`spendable_height\`), and \`lncli listunspent --include_immature\` lists the rewards still maturing.
 - After RDTS expires on 2027-09-01, Bitcoin Knots needs only 100 blocks again for coins mined from then on. The wallet now follows that too, finding where the change falls on the chain itself, rather than holding such coins for 180 days. Until then nothing changes.
 - Dashboard 1.3.2-blake2b.24.9: the maturing coins (see above), and the same figures in the phone app's API for the next app release.
